@@ -8,11 +8,14 @@ export type { DigiformaProgress };
 /** Résumé court pour la carte du planning (vide : rien à signaler). */
 export function progressSummary(p: DigiformaProgress | null | undefined): { text: string; ok: boolean } | null {
   if (!p) return null;
+  // Demi-journées commencées (en cours comprise) où il manque des signatures de stagiaires.
   const m = p.halves.filter((h) => h.missing.length);
+  const trainerMissing = p.halves.filter((h) => h.trainerSigned === false).length;
   const morning = m.filter((h) => h.half === 'matin').reduce((n, h) => n + h.missing.length, 0);
   const afternoon = m.filter((h) => h.half === 'apres-midi').reduce((n, h) => n + h.missing.length, 0);
   const parts: string[] = [];
-  if (morning + afternoon) parts.push(`${morning + afternoon} émarg. à signer (${[morning ? `${morning} matin` : '', afternoon ? `${afternoon} ap.-midi` : ''].filter(Boolean).join(' · ')})`);
+  if (trainerMissing) parts.push(`formateur ${trainerMissing} demi-journée${trainerMissing > 1 ? 's' : ''}`);
+  if (morning + afternoon) parts.unshift(`${morning + afternoon} émarg. à signer (${[morning ? `${morning} matin` : '', afternoon ? `${afternoon} ap.-midi` : ''].filter(Boolean).join(' · ')})`);
   if (p.satisfaction && p.satisfaction.expected) {
     const left = p.satisfaction.expected - p.satisfaction.done;
     if (left > 0) parts.push(`satisfaction ${p.satisfaction.done}/${p.satisfaction.expected}`);

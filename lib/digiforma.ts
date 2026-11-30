@@ -1164,7 +1164,7 @@ const DONE_LEAF = ['signed', 'isSigned', 'present', 'isPresent', 'signedAt', 'si
 const TRAINEE_TYPES = ['Trainee', 'Student', 'CustomerTrainee', 'Learner', 'Participant'];
 const KIND_LEAF = ['type', 'kind', 'category', 'name', 'title', 'label', 'nature', 'evaluationType'];
 
-type ListShape = { owner: string; field: string; type: string; ref: string | null; refSel: string; refLeaf: string | null; done: string[]; kind: string | null; status: string | null; signer: string | null; presence: boolean };
+type ListShape = { owner: string; field: string; type: string; ref: string | null; refSel: string; refLeaf: string | null; done: string[]; kind: string | null; status: string | null; signer: string | null; presence: boolean; instructor: string | null };
 
 /** Listes d'enregistrements (signatures, questionnaires) portées par un type. */
 function listsOn(f: Record<string, string[]>, owner: string | null, re: RegExp, byType?: RegExp): ListShape[] {
@@ -1206,6 +1206,8 @@ function listsOn(f: Record<string, string[]>, owner: string | null, re: RegExp, 
         kind: pick(tl, KIND_LEAF),
         status: pick(tl, ['status', 'state']),
         signer: pick(tl, ['signerType', 'role', 'signer', 'personType']),
+        // Signature du formateur (ex. Signature.trainingSessionInstructor).
+        instructor: tf.find((n) => !tl.includes(n) && /instructor|trainer|teacher/i.test(n) && n !== ref) || null,
       };
     })
     .filter((x) => x.type && (x.ref || x.refLeaf) && (x.done.length || x.status || x.presence));
@@ -1295,7 +1297,20 @@ export async function digiformaProgressReport(): Promise<string> {
 
 export type DigiformaProgress = {
   /** Demi-journées passées où des stagiaires n'ont pas signé. */
-  halves: { day: string; half: 'matin' | 'apres-midi'; expected: number; missing: string[] }[];
+  halves: {
+    day: string;
+    half: 'matin' | 'apres-midi';
+    expected: number;
+    /** Stagiaires qui ont signé. */
+    signed?: number;
+    missing: string[];
+    /** Signature du formateur (null : inconnue). */
+    trainerSigned?: boolean | null;
+    /** Demi-journée en cours (pas encore finie). */
+    current?: boolean;
+  }[];
+  /** Types de signature lus sur Digiforma (vérification). */
+  signTypes?: string[];
   /** null : questionnaires non disponibles dans l'API. */
   satisfaction: { expected: number; done: number; missing: string[] } | null;
   signaturesAvailable: boolean;
@@ -1314,6 +1329,7 @@ const isDone = (rec: any, sh: ListShape) => {
 const recTrainee = (rec: any, sh: ListShape) => String((sh.ref ? rec?.[sh.ref]?.trainee?.id ?? rec?.[sh.ref]?.id : rec?.[sh.refLeaf!]) ?? '');
 /** Signature du formateur (pas d'un stagiaire) : ignorée dans le décompte. */
 const isTrainerRec = (rec: any, sh: ListShape) =>
+  Boolean(sh.instructor && rec?.[sh.instructor] && !(sh.ref && rec?.[sh.ref])) ||
   (sh.signer && /trainer|instructor|formateur|intervenant|teacher/i.test(String(rec?.[sh.signer] || ''))) || (sh.ref && /instructor|trainer|teacher|user/i.test(String(rec?.[sh.ref]?.__typename || '')));
 
 /**
@@ -1326,7 +1342,7 @@ export async function digiformaSessionProgress(dfId: string, from: string, to: s
     const shp = await sessionShape();
     const slots = p.ms.slots;
     const refSel = (x: ListShape) => (x.ref ? x.refSel : x.refLeaf);
-    const recSel = (x: ListShape) => [refSel(x), ...x.done, x.status, x.kind, x.signer].filter(Boolean).join(' ');
+    const recSel = (x: ListShape) => [refSel(x), ...x.done, x.status, x.kind, x.signer, x.instructor ? `${x.instructor} { id }` : ''].filter(Boolean).join(' ');
     const slotQ = slots && p.signOnSlot ? `sl: ${slots.field} { id ${slots.start} ${slots.startTime} ${slots.endTime} sg: ${p.signOnSlot.field} { ${recSel(p.signOnSlot)} } }` : '';
     const svQ =
       p.survey && p.survey.owner === p.sessT ? `sv: ${p.survey.field} { ${recSel(p.survey)} }` : '';
@@ -1370,26 +1386,54 @@ export async function digiformaSessionProgress(dfId: string, from: string, to: s
   const [data, detail] = await Promise.all([digiformaFetch(`query($id: ID!) { s: ${sh.oneField}(id: $id) { id ${slotQ} } }`, { id: dfId }), digiformaSessionDetail(dfId)]);
   const nameOf = new Map(detail.trainees.map((t) => [t.id, t.fullName]));
   const halves: DigiformaProgress['halves'] = [];
+  const signTypes = new Set<string>();
   if (signOnSlot) {
+    // Demi-journée d'une signature d'après son type (matin / après-midi), si Digiforma le précise.
+    const halfOfType = (v: unknown): 'matin' | 'apres-midi' | null => {
+      const t = String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+      if (/\b(morning|matin|am|first|matinee)\b/.test(t)) return 'matin';
+      if (/\b(afternoon|apres|apres midi|aprem|pm|second)\b/.test(t)) return 'apres-midi';
+      return null;
+    };
     for (const sl of data?.s?.sl || []) {
       const day = String(sl.startDate || '').slice(0, 10);
       if (!day || day < from || day > to) continue;
       const start = String(sl.startTime || '08:00').slice(0, 5);
       const end = String(sl.endTime || '12:00').slice(0, 5);
-      if (`${day}T${end}` > nowKey) continue; // pas encore fini : rien n'est en retard
+      if (`${day}T${start}` > nowKey) continue; // pas encore commencé
       // Stagiaires prévus sur ce créneau (émargement Digiforma), sinon tous les inscrits confirmés.
       const planned = detail.bySlot[String(sl.id)];
       const expected = (planned?.length ? planned : detail.trainees.filter((t) => t.status !== 'en_attente').map((t) => t.id)).filter((id) => nameOf.has(id));
-      const signed = new Set(
-        ((sl.sg as any[]) || [])
-          .filter((r) => !isTrainerRec(r, signOnSlot))
-          // Absence notée (type « absent », « excusé »…) : pas une signature.
-          .filter((r) => !signOnSlot.kind || !/absen|excus|missing|refus/i.test(String(r?.[signOnSlot.kind] || '')))
-          .filter((r) => isDone(r, signOnSlot))
-          .map((r) => recTrainee(r, signOnSlot))
-      );
-      const missing = expected.filter((id) => !signed.has(id)).map((id) => nameOf.get(id) || 'Stagiaire');
-      halves.push({ day, half: start < '12:30' ? 'matin' : 'apres-midi', expected: expected.length, missing });
+      const recs = ((sl.sg as any[]) || [])
+        // Absence notée (type « absent », « excusé »…) : pas une signature.
+        .filter((r) => !signOnSlot.kind || !/absen|excus|missing|refus/i.test(String(r?.[signOnSlot.kind] || '')))
+        .filter((r) => isDone(r, signOnSlot));
+      for (const r of (sl.sg as any[]) || []) if (signOnSlot.kind && r?.[signOnSlot.kind] != null) signTypes.add(String(r[signOnSlot.kind]));
+      // Créneau sur la journée entière : deux demi-journées (matin, après-midi) ; sinon une seule.
+      const fullDay = start < '12:00' && end > '13:30';
+      const parts: { half: 'matin' | 'apres-midi'; start: string; end: string }[] = fullDay
+        ? [{ half: 'matin', start, end: '12:30' }, { half: 'apres-midi', start: '13:00', end }]
+        : [{ half: start < '12:30' ? 'matin' : 'apres-midi', start, end }];
+      for (const part of parts) {
+        if (`${day}T${part.start}` > nowKey) continue;
+        // Signature de cette demi-journée : son type le dit ; sans précision, elle ne vaut que pour le matin d'un créneau entier.
+        const mine = recs.filter((r) => {
+          const h = signOnSlot.kind ? halfOfType(r?.[signOnSlot.kind]) : null;
+          return h ? h === part.half : !fullDay || part.half === 'matin';
+        });
+        const signed = new Set(mine.filter((r) => !isTrainerRec(r, signOnSlot)).map((r) => recTrainee(r, signOnSlot)));
+        const trainerSigned = signOnSlot.instructor ? mine.some((r) => isTrainerRec(r, signOnSlot)) : null;
+        const missing = expected.filter((id) => !signed.has(id)).map((id) => nameOf.get(id) || 'Stagiaire');
+        halves.push({
+          day,
+          half: part.half,
+          expected: expected.length,
+          signed: expected.length - missing.length,
+          missing,
+          trainerSigned,
+          current: `${day}T${part.end}` > nowKey,
+        });
+      }
     }
   }
   let satisfaction: DigiformaProgress['satisfaction'] = null;
@@ -1449,6 +1493,6 @@ export async function digiformaSessionProgress(dfId: string, from: string, to: s
     const ids = detail.trainees.filter((t) => t.status !== 'en_attente').map((t) => t.id);
     satisfaction = { expected: ids.length, done: ids.filter((id) => done.has(id)).length, missing: ids.filter((id) => !done.has(id)).map((id) => nameOf.get(id) || 'Stagiaire') };
   }
-  return { halves: halves.sort((a, b) => a.day.localeCompare(b.day) || (a.half === 'matin' ? -1 : 1) - (b.half === 'matin' ? -1 : 1)), satisfaction, signaturesAvailable: Boolean(signOnSlot), checkedAt };
+  return { signTypes: [...signTypes].slice(0, 10), halves: halves.sort((a, b) => a.day.localeCompare(b.day) || (a.half === 'matin' ? -1 : 1) - (b.half === 'matin' ? -1 : 1)), satisfaction, signaturesAvailable: Boolean(signOnSlot), checkedAt };
 }
 

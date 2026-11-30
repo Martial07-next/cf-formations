@@ -2873,3 +2873,8 @@ tr.trace-old td{opacity:.6}
 /* Carte du planning : rappel Digiforma */
 .sc-df{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:800;color:#8a6100;background:#fff6d6;border-radius:999px;padding:1px 8px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sc-df.ok{color:var(--ok-ink);background:var(--ok-bg)}
+.df-progress-list li.ok{color:var(--ok-ink)}
+.df-progress-list li.ko b{color:var(--ink)}
+.df-tr.ok{color:var(--ok-ink);font-weight:700}
+.df-tr.ko{color:var(--cf-red-ink);font-weight:700}
+.df-types{font-size:11.5px;margin:0}
