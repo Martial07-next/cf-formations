@@ -45,7 +45,32 @@ async function dfIdsOf(supabase: SupabaseClient, sessions: { id: string; digifor
  * sessions commencées (jusqu'à 14 jours après la fin) qui ont un lien Digiforma
  * « Accès formateur ». ids : seulement ces sessions.
  */
-export async function refreshDigiformaProgress(supabase: SupabaseClient, opts: { ids?: string[]; deadline?: number } = {}): Promise<{ updated: number; error?: string }> {
+/** Tout est fait sur Digiforma : session finie, chaque demi-journée signée (formateur compris), satisfaction faite. */
+export function allDoneOnDigiforma(p: DigiformaProgress, ended: boolean) {
+  if (!ended || !p.signaturesAvailable || !p.halves.length) return false;
+  if (p.halves.some((h) => h.missing.length || h.trainerSigned === false || h.current)) return false;
+  if (p.satisfaction && p.satisfaction.expected && p.satisfaction.done < p.satisfaction.expected) return false;
+  return true;
+}
+
+/** Case « C'est fait sur Digiforma » cochée d'office (tous les liens de la session) quand tout est fait. */
+async function autoCheckDone(supabase: SupabaseClient, sessionId: string, linkIds: string[]) {
+  if (!linkIds.length) return false;
+  const { data: cur } = await supabase.from('session_forms').select('data, completed').eq('session_id', sessionId).eq('kind', 'digiforma').maybeSingle();
+  if ((cur as any)?.completed) return false;
+  const now = new Date().toISOString();
+  const done = Object.fromEntries(linkIds.map((id) => [id, true]));
+  const { error } = await supabase.from('session_forms').upsert(
+    { session_id: sessionId, kind: 'digiforma', data: { done, auto: true }, completed: true, completed_at: now, updated_at: now },
+    { onConflict: 'session_id,kind' }
+  );
+  return !error;
+}
+
+export async function refreshDigiformaProgress(
+  supabase: SupabaseClient,
+  opts: { ids?: string[]; deadline?: number; maxAgeMs?: number } = {}
+): Promise<{ updated: number; error?: string; checked?: number; data?: Record<string, DigiformaProgress> }> {
   const today = new Date().toISOString().slice(0, 10);
   const since = new Date(Date.now() - 14 * 86400000).toISOString().slice(0, 10);
   let q = supabase.from('sessions').select('id, start_at, end_at, digiforma_ref, digiforma_docs_url, digiforma_links').lte('start_at', `${today}T23:59:59`).gte('end_at', `${since}T00:00:00`);
@@ -56,8 +81,20 @@ export async function refreshDigiformaProgress(supabase: SupabaseClient, opts: {
   const linked = ((rows as any[]) || []).filter((s) => readDfLinks(s).length);
   const ids = await dfIdsOf(supabase, linked);
   const nowKey = parisNowKey();
+  // Relu il y a peu (actualisation en direct) : on garde la lecture récente.
+  const fresh = new Map<string, any>();
+  if (opts.maxAgeMs && linked.length) {
+    const { data: prev } = await supabase.from('digiforma_progress').select('session_id, data, updated_at').in('session_id', linked.map((s) => s.id));
+    for (const r of (prev as any[]) || []) if (Date.now() - new Date(r.updated_at).getTime() < opts.maxAgeMs) fresh.set(r.session_id, r.data);
+  }
   let updated = 0;
+  let checked = 0;
+  const data: Record<string, DigiformaProgress> = {};
   for (const s of linked) {
+    if (fresh.has(s.id)) {
+      data[s.id] = fresh.get(s.id);
+      continue;
+    }
     if (opts.deadline && Date.now() > opts.deadline) break;
     const df = ids.get(s.id);
     if (!df) continue;
@@ -66,9 +103,11 @@ export async function refreshDigiformaProgress(supabase: SupabaseClient, opts: {
       const { error: e } = await supabase.from('digiforma_progress').upsert({ session_id: s.id, df_session_id: df, data: p, updated_at: new Date().toISOString() }, { onConflict: 'session_id' });
       if (e) return { updated, error: /digiforma_progress|schema cache|does not exist/i.test(e.message) ? 'Exécute d’abord la migration 81 (supabase/migration_phase81.sql) dans Supabase.' : e.message };
       updated++;
+      data[s.id] = p;
+      if (allDoneOnDigiforma(p, String(s.end_at).slice(0, 16) <= nowKey) && (await autoCheckDone(supabase, s.id, readDfLinks(s).map((l) => l.id)))) checked++;
     } catch {
       // session introuvable ou API indisponible : on passe
     }
   }
-  return { updated };
+  return { updated, checked, data };
 }

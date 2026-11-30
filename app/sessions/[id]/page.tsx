@@ -398,6 +398,7 @@ export default async function SessionDetailPage({
     ? null
     : {
         progress: ((progRow as any)?.data as any) || null,
+        live: new Date(session.start_at) <= new Date() && Date.now() - new Date(session.end_at).getTime() < 14 * 86400000,
         links: dfLinks,
         none: isDfNone(dfRow as any),
         done: dfDoneMap(dfLinks, dfDoneRow as any),

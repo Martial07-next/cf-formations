@@ -2878,3 +2878,41 @@ tr.trace-old td{opacity:.6}
 .df-tr.ok{color:var(--ok-ink);font-weight:700}
 .df-tr.ko{color:var(--cf-red-ink);font-weight:700}
 .df-types{font-size:11.5px;margin:0}
+/* Suivi Digiforma en direct (dossier, sous « Accès formateur ») */
+.dfp{margin-top:10px;border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:12px 14px;display:grid;gap:12px;font-size:13.5px}
+.dfp.ok{border-color:#9fd8bd;background:linear-gradient(180deg,#f2fbf6,var(--surface))}
+.dfp-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dfp-head strong{font-size:14px}
+.dfp-live{width:9px;height:9px;border-radius:50%;background:#22a35a;box-shadow:0 0 0 0 rgba(34,163,90,.5);animation:dfp-pulse 2s infinite}
+.dfp-live.reading{background:#d49b00;box-shadow:0 0 0 0 rgba(212,155,0,.5)}
+@keyframes dfp-pulse{0%{box-shadow:0 0 0 0 rgba(34,163,90,.45)}70%{box-shadow:0 0 0 7px rgba(34,163,90,0)}100%{box-shadow:0 0 0 0 rgba(34,163,90,0)}}
+@media (prefers-reduced-motion:reduce){.dfp-live{animation:none}}
+.dfp-badge{margin-left:auto;display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:800;padding:3px 10px;border-radius:999px}
+.dfp-badge.ok{background:var(--ok-bg);color:var(--ok-ink)}
+.dfp-badge.todo{background:#fff1c7;color:#7a5a00}
+.dfp-block{display:grid;gap:6px}
+.dfp-label{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:.4px;color:var(--muted)}
+.dfp-empty{margin:0}
+.dfp-days{display:grid;gap:6px}
+.dfp-day{display:grid;grid-template-columns:92px 1fr 1fr;gap:6px;align-items:stretch}
+.dfp-date{font-weight:800;font-size:12.5px;align-self:center;text-transform:capitalize}
+.dfp-half{display:flex;flex-direction:column;gap:2px;padding:6px 9px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);min-width:0}
+.dfp-half.none{color:var(--muted);font-size:12px;justify-content:center;border-style:dashed;background:transparent}
+.dfp-half.ok{background:var(--ok-bg);border-color:#9fd8bd;color:var(--ok-ink)}
+.dfp-half.ko{background:#fdeceb;border-color:#f3c2bd;color:var(--cf-red-ink)}
+.dfp-half.current{background:#fffbea;border-color:#f0d58a;color:#7a5a00}
+.dfp-half-top{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:800}
+.dfp-half-top em{font-style:normal;font-size:10.5px;font-weight:800;padding:0 6px;border-radius:999px;background:#f0d58a;color:#5c4300}
+.dfp-count{display:flex;align-items:center;gap:8px}
+.dfp-count b{font-size:15px;color:var(--ink);font-variant-numeric:tabular-nums}
+.dfp-tr{display:inline-flex;align-items:center;gap:2px;font-size:11.5px;font-weight:800;padding:0 6px;border-radius:999px}
+.dfp-tr.ok{background:rgba(34,163,90,.15);color:var(--ok-ink)}
+.dfp-tr.ko{background:rgba(200,16,46,.12);color:var(--cf-red-ink)}
+.dfp-missing{font-size:11.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dfp-half.ko .dfp-missing,.dfp-half.current .dfp-missing{color:inherit;opacity:.85}
+.dfp-sat{display:flex;align-items:center;gap:10px}
+.dfp-sat b{font-variant-numeric:tabular-nums}
+.dfp-bar{flex:1;height:8px;border-radius:999px;background:var(--line);overflow:hidden}
+.dfp-bar span{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#22a35a,#08c46a);transition:width .4s}
+@media (max-width:640px){.dfp-day{grid-template-columns:1fr 1fr}.dfp-date{grid-column:1 / -1}}
+.dfp-half-top{flex-wrap:wrap;white-space:nowrap}

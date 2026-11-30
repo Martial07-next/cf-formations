@@ -5,13 +5,14 @@ import { AlertTriangle, Copy, ExternalLink, Link2, Link2Off, Pencil, Plus, Trash
 import { digiformaCandidates, setDigiformaLinks, setDigiformaNone, type DfCandidate } from '@/app/sessions/[id]/actions';
 import { setDigiformaLinkDone } from '@/app/dossier/actions';
 import type { DigiformaProgress } from '@/lib/digiforma';
-import { refreshDigiformaProgressNow } from '@/app/digiforma/actions';
-import { useRouter } from 'next/navigation';
+import { DfProgress } from '@/components/dossier/df-progress';
 import { DF_AUDIENCES, linkTrainees, uncoveredTrainees, type DfAudience, type DfLink } from '@/lib/digiforma-links';
 
 export type DigiformaInfo = {
   /** Ce qui reste à faire sur Digiforma (émargements, satisfaction), relu par la synchronisation. */
   progress?: DigiformaProgress | null;
+  /** Session commencée (jusqu'à 14 jours après la fin) : suivi relu en direct. */
+  live?: boolean;
   links: DfLink[];
   /** « Pas de lien Digiforma pour cette session » coché par l'équipe. */
   none?: boolean;
@@ -255,7 +256,7 @@ export function DigiformaDocs({
               </div>
             );
           })}
-          <DfProgress sessionId={sessionId} p={info.progress || null} canRefresh={canFill || canEdit} />
+          <DfProgress sessionId={sessionId} initial={info.progress || null} live={Boolean(info.live)} />
           {missing.length > 0 && (
             <p className="df-missing" role="status">
               <AlertTriangle size={13} aria-hidden /> Sans lien Digiforma : {missing.map(nameOf).join(', ')}
@@ -273,77 +274,3 @@ export function DigiformaDocs({
   );
 }
 
-const dayFr = (iso: string) => new Date(iso + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
-
-/** Sous « Accès formateur » : émargements non signés (matin / après-midi) et satisfaction à chaud sur Digiforma. */
-function DfProgress({ sessionId, p, canRefresh }: { sessionId: string; p: DigiformaProgress | null; canRefresh: boolean }) {
-  const router = useRouter();
-  const [busy, start] = useTransition();
-  const [err, setErr] = useState<string | null>(null);
-  const halves = p?.halves || [];
-  const todo = halves.filter((h) => h.missing.length || h.trainerSigned === false);
-  const sat = p?.satisfaction || null;
-  const satLeft = sat ? sat.expected - sat.done : 0;
-  const nothing = p && !p.signaturesAvailable && !sat;
-  const allDone = p && !nothing && !todo.length && satLeft <= 0 && halves.length > 0;
-  return (
-    <div className={`df-progress${allDone ? ' ok' : todo.length || satLeft > 0 ? ' warn' : ''}`}>
-      <div className="df-progress-head">
-        <strong>Sur Digiforma</strong>
-        {p ? <span className="hint">relu le {new Date(p.checkedAt).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' })}</span> : <span className="hint">pas encore relu</span>}
-        {canRefresh && (
-          <button
-            type="button"
-            className="small ghost"
-            disabled={busy}
-            onClick={() =>
-              start(async () => {
-                setErr(null);
-                const r = await refreshDigiformaProgressNow(sessionId);
-                if (!r.ok) setErr(r.error);
-                else router.refresh();
-              })
-            }
-          >
-            {busy ? 'Lecture…' : 'Actualiser'}
-          </button>
-        )}
-      </div>
-      {nothing && <p className="hint">L’API Digiforma de ce compte ne donne pas les émargements ni les questionnaires.</p>}
-      {p && p.signaturesAvailable && (
-        halves.length ? (
-          <ul className="df-progress-list">
-            {halves.map((h) => {
-              const ok = !h.missing.length && h.trainerSigned !== false;
-              return (
-                <li key={h.day + h.half} className={ok ? 'ok' : 'ko'}>
-                  <b>
-                    {dayFr(h.day)} · {h.half === 'matin' ? 'matin' : 'après-midi'}
-                    {h.current ? ' (en cours)' : ''}
-                  </b>{' '}
-                  : {ok ? '✓ tout est signé' : `${h.signed ?? h.expected - h.missing.length}/${h.expected} stagiaire${h.expected > 1 ? 's' : ''} signé${(h.signed ?? 0) > 1 ? 's' : ''}`}
-                  {h.trainerSigned != null && <span className={h.trainerSigned ? 'df-tr ok' : 'df-tr ko'}> · formateur {h.trainerSigned ? '✓' : 'non signé'}</span>}
-                  {h.missing.length > 0 && <span className="hint"> · manque : {h.missing.join(', ')}</span>}
-                </li>
-              );
-            })}
-          </ul>
-        ) : (
-          <p className="hint">Aucune demi-journée commencée pour l’instant.</p>
-        )
-      )}
-      {p?.signTypes && p.signTypes.length > 0 && <p className="hint df-types">Types de signature lus sur Digiforma : {p.signTypes.join(', ')}</p>}
-      {sat && sat.expected > 0 && (
-        satLeft > 0 ? (
-          <p className="df-progress-sat">
-            <b>Satisfaction à chaud</b> : {sat.done}/{sat.expected} faite{sat.done > 1 ? 's' : ''}
-            <span className="hint"> · manque : {sat.missing.join(', ')}</span>
-          </p>
-        ) : (
-          <p className="df-progress-ok">Satisfaction à chaud : faite par tous les stagiaires.</p>
-        )
-      )}
-      {err && <p role="alert" className="field-error">{err}</p>}
-    </div>
-  );
-}

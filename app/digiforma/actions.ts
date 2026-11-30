@@ -290,20 +290,33 @@ export async function digiformaDiagnostic(sessionId: string): Promise<Result<{ t
   return { ok: true, text: lines.join('\n') };
 }
 
-/** Dossier › « Actualiser » : relit sur Digiforma les émargements et la satisfaction de la session. */
-export async function refreshDigiformaProgressNow(sessionId: string): Promise<Result<{ updated: number }>> {
+/**
+ * Suivi Digiforma en direct (dossier) : relu si la dernière lecture date de
+ * plus de 45 s. Renvoie le suivi, et si la case « C'est fait » vient d'être cochée.
+ */
+export async function liveDigiformaProgress(sessionId: string): Promise<Result<{ progress: any | null; checked: boolean }>> {
   const profile = await getCurrentProfile();
   if (!profile) return FORBIDDEN;
   const { staffOf } = await import('@/lib/session-staff');
   if (!(await requireManager()) && !(await staffOf(sessionId))) return FORBIDDEN;
-  if (!process.env.DIGIFORMA_API_TOKEN) return { ok: false, error: 'Digiforma n’est pas connecté (clé à configurer dans Vercel).' };
+  if (!process.env.DIGIFORMA_API_TOKEN) return { ok: false, error: 'Digiforma n’est pas connecté.' };
   const { refreshDigiformaProgress } = await import('@/lib/digiforma-progress');
   // Écriture par le serveur (la table n'a pas de droit d'écriture pour les comptes).
-  const r = await refreshDigiformaProgress(createAdminClient() as any, { ids: [sessionId] });
+  const r = await refreshDigiformaProgress(createAdminClient() as any, { ids: [sessionId], maxAgeMs: 45_000 });
   if (r.error) return { ok: false, error: r.error };
-  revalidatePath(`/sessions/${sessionId}`);
-  revalidatePath('/');
-  return { ok: true, updated: r.updated };
+  if (r.checked) revalidatePath(`/sessions/${sessionId}`);
+  return { ok: true, progress: r.data?.[sessionId] || null, checked: Boolean(r.checked) };
+}
+
+/** Planning ouvert : sessions en cours relues (au plus toutes les 3 min chacune). */
+export async function livePlanningProgress(ids: string[]): Promise<{ updated: number }> {
+  const profile = await getCurrentProfile();
+  if (!profile || !process.env.DIGIFORMA_API_TOKEN) return { updated: 0 };
+  const list = [...new Set(ids)].filter((x) => /^[0-9a-f-]{36}$/i.test(x)).slice(0, 30);
+  if (!list.length) return { updated: 0 };
+  const { refreshDigiformaProgress } = await import('@/lib/digiforma-progress');
+  const r = await refreshDigiformaProgress(createAdminClient() as any, { ids: list, maxAgeMs: 180_000, deadline: Date.now() + 20_000 });
+  return { updated: r.updated };
 }
 
 /** Intégrations › « Analyser » : ce que l'API Digiforma permet de suivre (émargements, satisfaction). */

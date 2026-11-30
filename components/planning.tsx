@@ -11,6 +11,7 @@ import { dossierBadgeLabel, type DossierBadge } from '@/lib/billing';
 import { PHASE_LABEL, dayPhase, type SessionPhase } from '@/lib/session-phase';
 import { createSession } from '@/app/sessions/actions';
 import { markForecastPlaced } from '@/app/previsionnel/actions';
+import { livePlanningProgress } from '@/app/digiforma/actions';
 import { type FormTemplate, type SessionFormDefaults } from '@/components/session-form';
 import { SessionWizard } from '@/components/session-wizard';
 import { SESSION_STATUSES, SESSION_STATUS_LABEL } from '@/lib/status';
@@ -581,6 +582,28 @@ export function Planning({
     router.replace(p.size ? `/?${p}` : '/', { scroll: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wantsCreate]);
+  // Suivi Digiforma en direct : sessions en cours relues (émargements, satisfaction) tant que le planning est ouvert.
+  const liveIds = sessions
+    .filter((s) => s.start_at.slice(0, 10) <= todayIso && s.end_at.slice(0, 10) >= isoDate(addDays(new Date(todayIso + 'T00:00:00Z'), -1)) && s.status !== 'brouillon')
+    .map((s) => s.id)
+    .join(',');
+  useEffect(() => {
+    if (!liveIds) return;
+    let alive = true;
+    const read = async () => {
+      if (document.visibilityState !== 'visible') return;
+      const r = await livePlanningProgress(liveIds.split(',')).catch(() => null);
+      if (alive && r?.updated) router.refresh();
+    };
+    const first = setTimeout(read, 4000);
+    const t = setInterval(read, 180_000);
+    return () => {
+      alive = false;
+      clearTimeout(first);
+      clearInterval(t);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [liveIds]);
   // Prévisionnel › « Positionner sur le planning » : configuration complète de la session, préremplie.
   const forecastId = useRef<string | null>(null);
   useEffect(() => {
