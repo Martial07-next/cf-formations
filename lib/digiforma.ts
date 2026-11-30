@@ -1309,6 +1309,8 @@ export type DigiformaProgress = {
     /** Demi-journée en cours (pas encore finie). */
     current?: boolean;
   }[];
+  /** Toutes les demi-journées de la session ont commencé (plus rien à venir). */
+  allStarted?: boolean;
   /** Types de signature lus sur Digiforma (vérification). */
   signTypes?: string[];
   /** null : questionnaires non disponibles dans l'API. */
@@ -1387,6 +1389,8 @@ export async function digiformaSessionProgress(dfId: string, from: string, to: s
   const nameOf = new Map(detail.trainees.map((t) => [t.id, t.fullName]));
   const halves: DigiformaProgress['halves'] = [];
   const signTypes = new Set<string>();
+  // Demi-journées pas encore commencées : tant qu'il en reste, rien n'est « tout fait ».
+  let upcoming = 0;
   if (signOnSlot) {
     // Demi-journée d'une signature d'après son type (matin / après-midi), si Digiforma le précise.
     const halfOfType = (v: unknown): 'matin' | 'apres-midi' | null => {
@@ -1400,7 +1404,10 @@ export async function digiformaSessionProgress(dfId: string, from: string, to: s
       if (!day || day < from || day > to) continue;
       const start = String(sl.startTime || '08:00').slice(0, 5);
       const end = String(sl.endTime || '12:00').slice(0, 5);
-      if (`${day}T${start}` > nowKey) continue; // pas encore commencé
+      if (`${day}T${start}` > nowKey) {
+        upcoming++; // pas encore commencé
+        continue;
+      }
       // Stagiaires prévus sur ce créneau (émargement Digiforma), sinon tous les inscrits confirmés.
       const planned = detail.bySlot[String(sl.id)];
       const expected = (planned?.length ? planned : detail.trainees.filter((t) => t.status !== 'en_attente').map((t) => t.id)).filter((id) => nameOf.has(id));
@@ -1415,7 +1422,10 @@ export async function digiformaSessionProgress(dfId: string, from: string, to: s
         ? [{ half: 'matin', start, end: '12:30' }, { half: 'apres-midi', start: '13:00', end }]
         : [{ half: start < '12:30' ? 'matin' : 'apres-midi', start, end }];
       for (const part of parts) {
-        if (`${day}T${part.start}` > nowKey) continue;
+        if (`${day}T${part.start}` > nowKey) {
+          upcoming++;
+          continue;
+        }
         // Signature de cette demi-journée : son type le dit ; sans précision, elle ne vaut que pour le matin d'un créneau entier.
         const mine = recs.filter((r) => {
           const h = signOnSlot.kind ? halfOfType(r?.[signOnSlot.kind]) : null;
@@ -1493,6 +1503,6 @@ export async function digiformaSessionProgress(dfId: string, from: string, to: s
     const ids = detail.trainees.filter((t) => t.status !== 'en_attente').map((t) => t.id);
     satisfaction = { expected: ids.length, done: ids.filter((id) => done.has(id)).length, missing: ids.filter((id) => !done.has(id)).map((id) => nameOf.get(id) || 'Stagiaire') };
   }
-  return { signTypes: [...signTypes].slice(0, 10), halves: halves.sort((a, b) => a.day.localeCompare(b.day) || (a.half === 'matin' ? -1 : 1) - (b.half === 'matin' ? -1 : 1)), satisfaction, signaturesAvailable: Boolean(signOnSlot), checkedAt };
+  return { allStarted: upcoming === 0, signTypes: [...signTypes].slice(0, 10), halves: halves.sort((a, b) => a.day.localeCompare(b.day) || (a.half === 'matin' ? -1 : 1) - (b.half === 'matin' ? -1 : 1)), satisfaction, signaturesAvailable: Boolean(signOnSlot), checkedAt };
 }
 

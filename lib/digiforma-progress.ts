@@ -47,8 +47,9 @@ async function dfIdsOf(supabase: SupabaseClient, sessions: { id: string; digifor
  */
 /** Tout est fait sur Digiforma : session finie, chaque demi-journée signée (formateur compris), satisfaction faite. */
 export function allDoneOnDigiforma(p: DigiformaProgress, ended: boolean) {
-  if (!ended || !p.signaturesAvailable || !p.halves.length) return false;
-  if (p.halves.some((h) => h.missing.length || h.trainerSigned === false || h.current)) return false;
+  // Plus aucune demi-journée à venir (ou session finie), et tout est signé / répondu.
+  if (!(ended || p.allStarted) || !p.signaturesAvailable || !p.halves.length) return false;
+  if (p.halves.some((h) => h.missing.length || h.trainerSigned === false)) return false;
   if (p.satisfaction && p.satisfaction.expected && p.satisfaction.done < p.satisfaction.expected) return false;
   return true;
 }
@@ -93,6 +94,8 @@ export async function refreshDigiformaProgress(
   for (const s of linked) {
     if (fresh.has(s.id)) {
       data[s.id] = fresh.get(s.id);
+      // Lecture récente : la case « C'est fait » est quand même vérifiée.
+      if (allDoneOnDigiforma(data[s.id], String(s.end_at).slice(0, 16) <= nowKey) && (await autoCheckDone(supabase, s.id, readDfLinks(s).map((l) => l.id)))) checked++;
       continue;
     }
     if (opts.deadline && Date.now() > opts.deadline) break;
