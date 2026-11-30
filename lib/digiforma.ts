@@ -1158,10 +1158,11 @@ export async function digiformaDebugSession(id: string): Promise<string> {
 const SIGN_RE = /signature|attendance|presence|emargement|signing|signedSheet/i;
 const SURVEY_RE = /evaluation|questionnaire|survey|satisf|quiz|feedback|assessment|poll/i;
 const TRAINEE_REF = ['trainee', 'student', 'participant', 'attendee', 'customerTrainee', 'learner'];
-const DONE_LEAF = ['signed', 'isSigned', 'present', 'isPresent', 'signedAt', 'signatureDate', 'signedOn', 'completed', 'isCompleted', 'done', 'answered', 'isAnswered', 'completedAt', 'answeredAt', 'submittedAt', 'finishedAt', 'repliedAt'];
+const DONE_LEAF = ['signed', 'isSigned', 'present', 'isPresent', 'signedAt', 'signatureDate', 'signedOn', 'completed', 'isCompleted', 'done', 'answered', 'isAnswered', 'completedAt', 'answeredAt', 'submittedAt', 'finishedAt', 'repliedAt', 'replied', 'isReplied', 'filled', 'filledAt', 'finished', 'isFinished', 'respondedAt', 'answeredOn', 'signedDate', 'date'];
+const TRAINEE_TYPES = ['Trainee', 'Student', 'CustomerTrainee', 'Learner', 'Participant'];
 const KIND_LEAF = ['type', 'kind', 'category', 'name', 'title', 'label', 'nature', 'evaluationType'];
 
-type ListShape = { owner: string; field: string; type: string; ref: string | null; refLeaf: string | null; done: string[]; kind: string | null; status: string | null; signer: string | null };
+type ListShape = { owner: string; field: string; type: string; ref: string | null; refSel: string; refLeaf: string | null; done: string[]; kind: string | null; status: string | null; signer: string | null; presence: boolean };
 
 /** Listes d'enregistrements (signatures, questionnaires) portées par un type. */
 function listsOn(f: Record<string, string[]>, owner: string | null, re: RegExp): ListShape[] {
@@ -1173,12 +1174,30 @@ function listsOn(f: Record<string, string[]>, owner: string | null, re: RegExp):
       const type = f[`${owner}.${field}#type`]?.[0] || '';
       const tl = f[`${type}#leaf`] || [];
       const tf = f[type] || [];
-      const ref = TRAINEE_REF.find((n) => tf.includes(n) && !tl.includes(n)) || null;
+      // Stagiaire de l'enregistrement : par nom de champ, sinon par type (Trainee…, ou union qui le contient).
+      const typeOfF = (n: string) => f[`${type}.${n}#type`]?.[0] || '';
+      const traineeT = TRAINEE_TYPES.find((t) => f[t]) || 'Trainee';
+      const isTraineeType = (t: string) => TRAINEE_TYPES.includes(t) || (f[`${t}#possible`] || []).some((x) => TRAINEE_TYPES.includes(x));
+      const ref =
+        TRAINEE_REF.find((n) => tf.includes(n) && !tl.includes(n)) ||
+        tf.find((n) => !tl.includes(n) && isTraineeType(typeOfF(n))) ||
+        tf.find((n) => !tl.includes(n) && /trainee|student|signer|person|attendee|participant|user/i.test(n)) ||
+        null;
+      const rt = ref ? typeOfF(ref) : '';
+      const union = Boolean(rt && (f[`${rt}#possible`] || []).length);
+      const refSel = !ref
+        ? ''
+        : union
+          ? `${ref} { __typename ${(f[`${rt}#possible`] || []).filter((x) => (f[`${x}#leaf`] || []).includes('id')).map((x) => `... on ${x} { id ${x === 'CustomerTrainee' && (f[x] || []).includes('trainee') ? 'trainee { id }' : ''} }`).join(' ')} }`
+          : `${ref} { ${(f[`${rt}#leaf`] || []).includes('id') ? 'id' : ''} ${rt !== traineeT && (f[rt] || []).includes('trainee') ? 'trainee { id }' : ''} }`;
       return {
         owner,
         field,
         type,
         ref,
+        refSel,
+        // Une signature présente dans la liste vaut « signé » (pas de champ « signé » dédié).
+        presence: SIGN_RE.test(field),
         refLeaf: ref ? null : pick(tl, ['traineeId', 'studentId', 'participantId', 'customerTraineeId']),
         done: DONE_LEAF.filter((n) => tl.includes(n)),
         kind: pick(tl, KIND_LEAF),
@@ -1186,7 +1205,7 @@ function listsOn(f: Record<string, string[]>, owner: string | null, re: RegExp):
         signer: pick(tl, ['signerType', 'role', 'signer', 'personType']),
       };
     })
-    .filter((x) => x.type && (x.ref || x.refLeaf) && (x.done.length || x.status));
+    .filter((x) => x.type && (x.ref || x.refLeaf) && (x.done.length || x.status || x.presence));
 }
 
 async function progressShape() {
@@ -1204,14 +1223,28 @@ async function progressShape() {
 export async function digiformaProgressReport(): Promise<string> {
   const { f, sessT, slotT, signOnSlot, survey } = await progressShape();
   const near = (t: string | null, re: RegExp) => (t ? (f[t] || []).filter((n) => re.test(n)) : []);
+  // Champs d'un type, avec leur type quand ce sont des objets (pour régler la lecture).
+  const fieldsOf = (t: string) => {
+    const leaf = f[`${t}#leaf`] || [];
+    return (f[t] || []).map((n) => (leaf.includes(n) ? n : `${n}→${f[`${t}.${n}#type`]?.[0] || '?'}${(f[`${f[`${t}.${n}#type`]?.[0]}#possible`] || []).length ? `(${f[`${f[`${t}.${n}#type`]?.[0]}#possible`].join('|')})` : ''}`)).join(', ');
+  };
+  const detail = (owner: string | null, field: string) => {
+    if (!owner || !(f[owner] || []).includes(field)) return [];
+    const t = f[`${owner}.${field}#type`]?.[0] || '';
+    return [`${owner}.${field} → ${t} : ${t ? fieldsOf(t) : '(simple)'}`];
+  };
   const types = Object.keys(f).filter((k) => !k.includes('#') && !k.includes('.') && (SIGN_RE.test(k) || SURVEY_RE.test(k))).slice(0, 30);
   return [
     `Créneaux : ${slotT || 'introuvables'}`,
-    `Émargements par créneau : ${signOnSlot ? `${slotT}.${signOnSlot.field} (${signOnSlot.type} · stagiaire : ${signOnSlot.ref || signOnSlot.refLeaf} · signé : ${signOnSlot.done.join('/') || signOnSlot.status})` : 'non trouvés'}`,
+    `Émargements par créneau : ${signOnSlot ? `${slotT}.${signOnSlot.field} (${signOnSlot.type} · stagiaire : ${signOnSlot.ref || signOnSlot.refLeaf} · signé : ${signOnSlot.done.join('/') || signOnSlot.status || 'signature présente'})` : 'non trouvés'}`,
     `Satisfaction : ${survey ? `${survey.owner}.${survey.field} (${survey.type} · stagiaire : ${survey.ref || survey.refLeaf} · fait : ${survey.done.join('/') || survey.status} · type : ${survey.kind || '—'})` : 'non trouvée'}`,
     `Champs proches sur ${sessT} : ${[...near(sessT, SIGN_RE), ...near(sessT, SURVEY_RE)].join(', ') || 'aucun'}`,
     `Champs proches sur ${slotT || 'créneau'} : ${near(slotT, SIGN_RE).join(', ') || 'aucun'}`,
     `Types de l'API liés : ${types.join(', ') || 'aucun'}`,
+    ...detail(slotT, 'signatures'),
+    ...detail(sessT, 'evaluations'),
+    ...detail(sessT, 'attendanceId'),
+    ...['Evaluation', 'PendingEvaluation', 'Signature', 'SlotSignature', 'Attendance'].filter((t) => f[t]).map((t) => `Type ${t} : ${fieldsOf(t)}`),
   ].join('\n');
 }
 
@@ -1225,6 +1258,7 @@ export type DigiformaProgress = {
 };
 
 const isDone = (rec: any, sh: ListShape) => {
+  if (sh.presence && !sh.done.length && !sh.status) return true;
   for (const n of sh.done) {
     const v = rec?.[n];
     if (v === true || (typeof v === 'string' && v.trim() && v !== 'false') || (typeof v === 'number' && v > 0)) return true;
@@ -1233,6 +1267,9 @@ const isDone = (rec: any, sh: ListShape) => {
   return false;
 };
 const recTrainee = (rec: any, sh: ListShape) => String((sh.ref ? rec?.[sh.ref]?.trainee?.id ?? rec?.[sh.ref]?.id : rec?.[sh.refLeaf!]) ?? '');
+/** Signature du formateur (pas d'un stagiaire) : ignorée dans le décompte. */
+const isTrainerRec = (rec: any, sh: ListShape) =>
+  (sh.signer && /trainer|instructor|formateur|intervenant|teacher/i.test(String(rec?.[sh.signer] || ''))) || (sh.ref && /instructor|trainer|teacher|user/i.test(String(rec?.[sh.ref]?.__typename || '')));
 
 /**
  * Ce qui reste à faire sur Digiforma pour une session : émargements non signés
@@ -1243,7 +1280,7 @@ export async function digiformaSessionProgress(dfId: string, from: string, to: s
     const p = await progressShape();
     const shp = await sessionShape();
     const slots = p.ms.slots;
-    const refSel = (x: ListShape) => (x.ref ? `${x.ref} { id ${(f2(p.f, x.type, x.ref).includes('trainee') ? 'trainee { id }' : '')} }` : x.refLeaf);
+    const refSel = (x: ListShape) => (x.ref ? x.refSel : x.refLeaf);
     const recSel = (x: ListShape) => [refSel(x), ...x.done, x.status, x.kind, x.signer].filter(Boolean).join(' ');
     const slotQ = slots && p.signOnSlot ? `sl: ${slots.field} { id ${slots.start} ${slots.startTime} ${slots.endTime} sg: ${p.signOnSlot.field} { ${recSel(p.signOnSlot)} } }` : '';
     const svQ =
@@ -1268,7 +1305,7 @@ export async function digiformaSessionProgress(dfId: string, from: string, to: s
       const expected = (planned?.length ? planned : detail.trainees.filter((t) => t.status !== 'en_attente').map((t) => t.id)).filter((id) => nameOf.has(id));
       const signed = new Set(
         ((sl.sg as any[]) || [])
-          .filter((r) => !signOnSlot.signer || !/trainer|instructor|formateur|intervenant|teacher/i.test(String(r?.[signOnSlot.signer] || '')))
+          .filter((r) => !isTrainerRec(r, signOnSlot))
           .filter((r) => isDone(r, signOnSlot))
           .map((r) => recTrainee(r, signOnSlot))
       );
@@ -1286,7 +1323,3 @@ export async function digiformaSessionProgress(dfId: string, from: string, to: s
   return { halves: halves.sort((a, b) => a.day.localeCompare(b.day) || (a.half === 'matin' ? -1 : 1) - (b.half === 'matin' ? -1 : 1)), satisfaction, signaturesAvailable: Boolean(signOnSlot), checkedAt };
 }
 
-function f2(f: Record<string, string[]>, type: string, ref: string) {
-  const t = f[`${type}.${ref}#type`]?.[0] || '';
-  return f[t] || [];
-}
