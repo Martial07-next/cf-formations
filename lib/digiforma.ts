@@ -1199,7 +1199,8 @@ function listsOn(f: Record<string, string[]>, owner: string | null, re: RegExp):
         // Une signature présente dans la liste vaut « signé » (pas de champ « signé » dédié).
         presence: SIGN_RE.test(field),
         refLeaf: ref ? null : pick(tl, ['traineeId', 'studentId', 'participantId', 'customerTraineeId']),
-        done: DONE_LEAF.filter((n) => tl.includes(n)),
+        // Signature : l'image de la signature (renseignée = signé), sinon les champs « signé / fait ».
+        done: SIGN_RE.test(field) && tl.includes('signature') ? ['signature'] : DONE_LEAF.filter((n) => tl.includes(n)),
         kind: pick(tl, KIND_LEAF),
         status: pick(tl, ['status', 'state']),
         signer: pick(tl, ['signerType', 'role', 'signer', 'personType']),
@@ -1216,12 +1217,41 @@ async function progressShape() {
   const ctT = ms.sub?.type || null;
   const signOnSlot = listsOn(f, slotT, SIGN_RE)[0] || null;
   const surveys = [...listsOn(f, sessT, SURVEY_RE), ...listsOn(f, ctT, SURVEY_RE)];
-  return { f, sessT, ms, slotT, signOnSlot, survey: surveys[0] || null };
+  return { f, sessT, ms, slotT, signOnSlot, survey: surveys[0] || null, pending: pendingShape(f, sessT) };
 }
+
+/**
+ * Questionnaires à faire par stagiaire (Digiforma : PendingEvaluation, avec
+ * « pending », traineeId et l'évaluation). Où on peut les lire : sur la
+ * session, sur ses évaluations, ou sur chaque stagiaire de la session.
+ */
+function pendingShape(f: Record<string, string[]>, sessT: string) {
+  const T = f.PendingEvaluation ? 'PendingEvaluation' : null;
+  if (!T) return null;
+  const leaf = f[`${T}#leaf`] || [];
+  const owners = Object.keys(f)
+    .filter((k) => k.endsWith('#type') && f[k][0] === T)
+    .map((k) => k.slice(0, -5).split('.'))
+    .filter((x) => x.length === 2) as [string, string][];
+  const evalT = f[`${T}.evaluation#type`]?.[0] || null;
+  const evalLeaf = evalT ? f[`${evalT}#leaf`] || [] : [];
+  const evalSel = evalT ? `evaluation { ${['id', 'type', 'name'].filter((n) => evalLeaf.includes(n)).join(' ')} }` : '';
+  const recSel = [leaf.includes('pending') ? 'pending' : '', leaf.includes('traineeId') ? 'traineeId' : '', leaf.includes('traineeName') ? 'traineeName' : '', (f[T] || []).includes('formAnswer') ? `formAnswer { ${(f[`${f[`${T}.formAnswer#type`]?.[0]}#leaf`] || []).includes('id') ? 'id' : '__typename'} }` : '', evalSel].filter(Boolean).join(' ');
+  const evalsT = f[`${sessT}.evaluations#type`]?.[0] || null;
+  const onSession = owners.find(([o]) => o === sessT) || null;
+  const onEvaluations = evalsT ? owners.find(([o]) => o === evalsT) || null : null;
+  const traineeT = f.Trainee ? 'Trainee' : null;
+  const onTrainee = traineeT ? owners.find(([o]) => o === traineeT) || null : null;
+  return { T, owners, recSel, onSession, onEvaluations, onTrainee, evalsLeaf: evalsT ? f[`${evalsT}#leaf`] || [] : [] };
+}
+
+/** Questionnaire de satisfaction à chaud (pas à froid, pas un quiz ni un positionnement). */
+const HOT_RE = /chaud|hot|satisf|fin de formation|end.?of/i;
+const NOT_HOT_RE = /froid|cold|quiz|position|pr[ée].?(formation|requis)|test|connaissances|knowledge|diagnostic/i;
 
 /** Rapport des champs trouvés (page Intégrations) : pour vérifier ce que l'API permet. */
 export async function digiformaProgressReport(): Promise<string> {
-  const { f, sessT, slotT, signOnSlot, survey } = await progressShape();
+  const { f, sessT, slotT, signOnSlot, survey, pending } = await progressShape();
   const near = (t: string | null, re: RegExp) => (t ? (f[t] || []).filter((n) => re.test(n)) : []);
   // Champs d'un type, avec leur type quand ce sont des objets (pour régler la lecture).
   const fieldsOf = (t: string) => {
@@ -1237,7 +1267,8 @@ export async function digiformaProgressReport(): Promise<string> {
   return [
     `Créneaux : ${slotT || 'introuvables'}`,
     `Émargements par créneau : ${signOnSlot ? `${slotT}.${signOnSlot.field} (${signOnSlot.type} · stagiaire : ${signOnSlot.ref || signOnSlot.refLeaf} · signé : ${signOnSlot.done.join('/') || signOnSlot.status || 'signature présente'})` : 'non trouvés'}`,
-    `Satisfaction : ${survey ? `${survey.owner}.${survey.field} (${survey.type} · stagiaire : ${survey.ref || survey.refLeaf} · fait : ${survey.done.join('/') || survey.status} · type : ${survey.kind || '—'})` : 'non trouvée'}`,
+    `Satisfaction (par stagiaire) : ${pending ? (pending.onSession ? `${pending.onSession.join('.')}` : pending.onEvaluations ? `${pending.onEvaluations.join('.')}` : pending.onTrainee ? `${pending.onTrainee.join('.')}` : 'PendingEvaluation trouvé mais non relié à la session') : 'PendingEvaluation introuvable'}`,
+    `Satisfaction (liste) : ${survey ? `${survey.owner}.${survey.field} (${survey.type} · stagiaire : ${survey.ref || survey.refLeaf} · fait : ${survey.done.join('/') || survey.status} · type : ${survey.kind || '—'})` : 'non trouvée'}`,
     `Champs proches sur ${sessT} : ${[...near(sessT, SIGN_RE), ...near(sessT, SURVEY_RE)].join(', ') || 'aucun'}`,
     `Champs proches sur ${slotT || 'créneau'} : ${near(slotT, SIGN_RE).join(', ') || 'aucun'}`,
     `Types de l'API liés : ${types.join(', ') || 'aucun'}`,
@@ -1245,6 +1276,8 @@ export async function digiformaProgressReport(): Promise<string> {
     ...detail(sessT, 'evaluations'),
     ...detail(sessT, 'attendanceId'),
     ...['Evaluation', 'PendingEvaluation', 'Signature', 'SlotSignature', 'Attendance'].filter((t) => f[t]).map((t) => `Type ${t} : ${fieldsOf(t)}`),
+    `PendingEvaluation accessible par : ${Object.keys(f).filter((k) => k.endsWith('#type') && f[k][0] === 'PendingEvaluation').map((k) => k.slice(0, -5)).join(', ') || 'aucun champ'}`,
+    `Requêtes liées (racine) : ${(f.__query || []).filter((n) => /evaluat|answer|signature|attendance/i.test(n)).join(', ') || 'aucune'}`,
   ].join('\n');
 }
 
@@ -1276,7 +1309,7 @@ const isTrainerRec = (rec: any, sh: ListShape) =>
  * (demi-journées déjà passées, entre `from` et `to`) et satisfaction à chaud.
  */
 export async function digiformaSessionProgress(dfId: string, from: string, to: string, nowKey: string): Promise<DigiformaProgress> {
-  const { f, sh, slotQ, signOnSlot, survey } = await (async () => {
+  const { f, sh, slotQ, signOnSlot, survey, pending } = await (async () => {
     const p = await progressShape();
     const shp = await sessionShape();
     const slots = p.ms.slots;
@@ -1285,11 +1318,31 @@ export async function digiformaSessionProgress(dfId: string, from: string, to: s
     const slotQ = slots && p.signOnSlot ? `sl: ${slots.field} { id ${slots.start} ${slots.startTime} ${slots.endTime} sg: ${p.signOnSlot.field} { ${recSel(p.signOnSlot)} } }` : '';
     const svQ =
       p.survey && p.survey.owner === p.sessT ? `sv: ${p.survey.field} { ${recSel(p.survey)} }` : '';
-    return { f: p.f, sh: shp, slotQ: slotQ + ' ' + svQ, signOnSlot: p.signOnSlot, survey: p.survey && p.survey.owner === p.sessT ? p.survey : null };
+    // Questionnaires par stagiaire (PendingEvaluation) : sur la session, ses évaluations ou ses stagiaires.
+    const pe = p.pending;
+    const sessTr = p.f[`${p.sessT}.evaluations#type`]?.[0];
+    const peQ = !pe
+      ? ''
+      : pe.onSession
+        ? `pe: ${pe.onSession[1]} { ${pe.recSel} }`
+        : pe.onEvaluations
+          ? `ev: evaluations { ${['id', 'type', 'name'].filter((n) => pe.evalsLeaf.includes(n)).join(' ')} pe: ${pe.onEvaluations[1]} { ${pe.recSel} } }`
+          : pe.onTrainee && shp.trainees
+            ? `tr: ${shp.trainees} { id pe: ${pe.onTrainee[1]} { ${pe.recSel} ${(p.f[`${p.f[`${pe.T}.evaluation#type`]?.[0]}`] || []).includes('trainingSession') ? 'evaluation { trainingSession { id } }' : ''} } }`
+            : '';
+    void sessTr;
+    return {
+      f: p.f,
+      sh: shp,
+      slotQ: [slotQ, peQ || svQ].join(' '),
+      signOnSlot: p.signOnSlot,
+      survey: !peQ && p.survey && p.survey.owner === p.sessT ? p.survey : null,
+      pending: peQ ? pe : null,
+    };
   })();
   void f;
   const checkedAt = new Date().toISOString();
-  if (!sh.oneField || (!signOnSlot && !survey)) return { halves: [], satisfaction: null, signaturesAvailable: false, checkedAt };
+  if (!sh.oneField || (!signOnSlot && !survey && !pending)) return { halves: [], satisfaction: null, signaturesAvailable: false, checkedAt };
   const [data, detail] = await Promise.all([digiformaFetch(`query($id: ID!) { s: ${sh.oneField}(id: $id) { id ${slotQ} } }`, { id: dfId }), digiformaSessionDetail(dfId)]);
   const nameOf = new Map(detail.trainees.map((t) => [t.id, t.fullName]));
   const halves: DigiformaProgress['halves'] = [];
@@ -1306,6 +1359,8 @@ export async function digiformaSessionProgress(dfId: string, from: string, to: s
       const signed = new Set(
         ((sl.sg as any[]) || [])
           .filter((r) => !isTrainerRec(r, signOnSlot))
+          // Absence notée (type « absent », « excusé »…) : pas une signature.
+          .filter((r) => !signOnSlot.kind || !/absen|excus|missing|refus/i.test(String(r?.[signOnSlot.kind] || '')))
           .filter((r) => isDone(r, signOnSlot))
           .map((r) => recTrainee(r, signOnSlot))
       );
@@ -1314,7 +1369,41 @@ export async function digiformaSessionProgress(dfId: string, from: string, to: s
     }
   }
   let satisfaction: DigiformaProgress['satisfaction'] = null;
-  if (survey) {
+  if (pending) {
+    type Rec = { traineeId: string; traineeName: string; pending: boolean; label: string };
+    const recs: Rec[] = [];
+    const push = (r: any, label: string) =>
+      recs.push({
+        traineeId: String(r?.traineeId ?? ''),
+        traineeName: String(r?.traineeName ?? ''),
+        // Réponse donnée : plus « en attente », ou une réponse enregistrée.
+        pending: r?.pending === true || (r?.pending == null && !r?.formAnswer),
+        label: `${r?.evaluation?.type || ''} ${r?.evaluation?.name || ''} ${label}`,
+      });
+    for (const r of (data?.s?.pe as any[]) || []) push(r, '');
+    for (const ev of (data?.s?.ev as any[]) || []) for (const r of ev.pe || []) push(r, `${ev.type || ''} ${ev.name || ''}`);
+    for (const t of (data?.s?.tr as any[]) || [])
+      for (const r of t.pe || []) {
+        const sid = r?.evaluation?.trainingSession?.id;
+        if (sid && String(sid) !== String(dfId)) continue; // questionnaire d'une autre session
+        push({ ...r, traineeId: r?.traineeId ?? t.id }, '');
+      }
+    // Satisfaction à chaud : questionnaires nommés « à chaud / satisfaction », sinon tous sauf à froid, quiz, positionnement.
+    let hot = recs.filter((r) => HOT_RE.test(r.label) && !/froid|cold/i.test(r.label));
+    if (!hot.length) hot = recs.filter((r) => !NOT_HOT_RE.test(r.label));
+    if (hot.length) {
+      const key = (n: string) => n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]+/g, ' ').trim().split(' ').sort().join(' ');
+      const doneIds = new Set(hot.filter((r) => !r.pending).map((r) => r.traineeId));
+      const doneNames = new Set(hot.filter((r) => !r.pending && r.traineeName).map((r) => key(r.traineeName)));
+      const confirmed = detail.trainees.filter((t) => t.status !== 'en_attente');
+      const isDoneT = (t: DigiformaTrainee) => doneIds.has(t.id) || doneNames.has(key(t.fullName));
+      satisfaction = {
+        expected: confirmed.length,
+        done: confirmed.filter(isDoneT).length,
+        missing: confirmed.filter((t) => !isDoneT(t)).map((t) => t.fullName),
+      };
+    }
+  } else if (survey) {
     const hot = ((data?.s?.sv as any[]) || []).filter((r) => !survey.kind || !/froid|cold|a.?froid|delayed|later/i.test(String(r?.[survey.kind] || '')));
     const done = new Set(hot.filter((r) => isDone(r, survey)).map((r) => recTrainee(r, survey)));
     const ids = detail.trainees.filter((t) => t.status !== 'en_attente').map((t) => t.id);
