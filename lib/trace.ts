@@ -4,7 +4,7 @@
  * Partie commune (libellés), utilisable côté client.
  */
 
-export type TraceEntity = 'image' | 'livret' | 'pret' | 'document' | 'salarie_image' | 'salarie_materiel';
+export type TraceEntity = 'image' | 'livret' | 'pret' | 'document' | 'depart' | 'salarie_image' | 'salarie_materiel';
 export type TraceChannel = 'tablette' | 'qr' | 'lien' | 'bureau';
 
 export type TraceRow = {
@@ -31,6 +31,7 @@ export const TRACE_ENTITY_LABEL: Record<TraceEntity, string> = {
   livret: 'Remise des livrets',
   pret: 'Prêt (vêtements / baudriers)',
   document: 'Document signé',
+  depart: 'Départ anticipé',
   salarie_image: 'Droit à l’image (salarié)',
   salarie_materiel: 'Matériel (salarié)',
 };

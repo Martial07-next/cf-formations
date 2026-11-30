@@ -7,6 +7,7 @@ import { requireManager, FORBIDDEN } from '@/lib/auth';
 import { validSignature } from '@/lib/emargement';
 import { loadDepartContext } from '@/lib/departs-server';
 import { DEPART_REASONS } from '@/lib/departs';
+import { logTrace } from '@/lib/trace-server';
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 const MIGRATION = 'Exécute d’abord la migration 56 (supabase/migration_phase56.sql) dans Supabase.';
@@ -36,9 +37,13 @@ export async function recordDeparture(
   const { data, error } = await admin
     .from('early_departures')
     .insert({ session_id: ctx.sessionId, trainee_id: traineeId, reason, details: details || null, formation_title: ctx.formationTitle, city, signature: input.signature })
-    .select('departed_at')
+    .select('id, departed_at')
     .single();
   if (error) return { ok: false, error: 'Enregistrement impossible, réessaie.' };
+  await logTrace({
+    entity: 'depart', action: 'signe', anonymous: true, recordId: (data as any).id, traineeId, sessionId: ctx.sessionId, channel: 'qr',
+    detail: `${reason}${details ? ` (${details})` : ''} · fait à ${city}`, signature: input.signature,
+  });
   revalidatePath(`/sessions/${ctx.sessionId}`);
   return { ok: true, departedAt: (data as any).departed_at };
 }
@@ -47,8 +52,9 @@ export async function recordDeparture(
 export async function deleteDeparture(id: string): Promise<Result> {
   if (!(await requireManager())) return FORBIDDEN;
   const supabase = await createClient();
-  const { data, error } = await supabase.from('early_departures').delete().eq('id', id).select('session_id').maybeSingle();
+  const { data, error } = await supabase.from('early_departures').delete().eq('id', id).select('session_id, trainee_id, departed_at, reason, details').maybeSingle();
   if (error) return { ok: false, error: MIGRATION };
+  if (data) await logTrace({ entity: 'depart', action: 'supprime', recordId: id, traineeId: (data as any).trainee_id, sessionId: data.session_id, channel: 'bureau', detail: `Départ du ${new Date((data as any).departed_at).toLocaleString('fr-FR', { timeZone: 'Europe/Paris' })} · ${(data as any).reason}`, snapshot: data as any });
   if (data?.session_id) revalidatePath(`/sessions/${data.session_id}`);
   return { ok: true };
 }

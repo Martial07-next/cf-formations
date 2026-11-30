@@ -34,4 +34,7 @@ module.exports = [
 ['satisfaction a froid', ['df-trainer']],
 ['envoyer l attestation par mail', ['ac-phone','te-pdf','bu-docs']],
 ['partager un document', 'ac-phone'],
+['ou je vois la liste des departs anticipes', 'tracabilite'],
+['registre des livrets remis', 'tracabilite'],
+['la case fait sur digiforma se coche toute seule ?', ['df-progress', 'df-trainer']],
 ];

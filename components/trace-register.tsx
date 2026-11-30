@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { AlertTriangle, Camera, Download, History, Search, Shirt } from 'lucide-react';
+import { AlertTriangle, BookOpen, Camera, Download, History, LogOut, Search, Shirt } from 'lucide-react';
 import { clothesText, LOAN_STATUS_LABEL, type LoanStatus } from '@/lib/vetements';
 import { TRACE_ACTION_LABEL, TRACE_CHANNEL_LABEL, TRACE_ENTITY_LABEL, deviceOf, traceActor, type TraceEntity, type TraceRow } from '@/lib/trace';
 
@@ -71,9 +71,52 @@ function downloadCsv(name: string, header: string[], rows: (string | number | nu
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-type Tab = 'prets' | 'image' | 'journal';
+type Tab = 'prets' | 'image' | 'livrets' | 'departs' | 'journal';
 
-export function TraceRegister({ loans, images, journal, loansError }: { loans: RegisterLoan[]; images: RegisterImage[]; journal: TraceRow[] | null; loansError: boolean }) {
+export type RegisterBooklet = {
+  id: string;
+  traineeId: string;
+  trainee: string;
+  company: string | null;
+  session: string | null;
+  sessionId: string | null;
+  signedAt: string;
+  city: string | null;
+  items: string;
+  returnedAt: string | null;
+  returnedBy: string | null;
+};
+
+export type RegisterDeparture = {
+  id: string;
+  traineeId: string;
+  trainee: string;
+  company: string | null;
+  session: string | null;
+  sessionId: string | null;
+  sessionEnd: string | null;
+  departedAt: string;
+  reason: string;
+  city: string | null;
+};
+
+export function TraceRegister({
+  loans,
+  images,
+  journal,
+  loansError,
+  booklets = null,
+  departures = null,
+}: {
+  loans: RegisterLoan[];
+  images: RegisterImage[];
+  journal: TraceRow[] | null;
+  loansError: boolean;
+  /** Remise des livrets (null : migration absente). */
+  booklets?: RegisterBooklet[] | null;
+  /** Départs anticipés (null : migration 56 absente). */
+  departures?: RegisterDeparture[] | null;
+}) {
   const [tab, setTab] = useState<Tab>('prets');
   const [q, setQ] = useState('');
   const [loanFilter, setLoanFilter] = useState<'dehors' | 'retard' | 'a_signer' | 'incomplet' | 'restitue' | 'tous'>('dehors');
@@ -137,6 +180,22 @@ export function TraceRegister({ loans, images, journal, loansError }: { loans: R
       ])
     );
   }
+  const shownBooklets = (booklets || []).filter((b) => match(b.trainee, b.company, b.session, b.items));
+  const shownDepartures = (departures || []).filter((d) => match(d.trainee, d.company, d.session, d.reason));
+  function exportBooklets() {
+    downloadCsv(
+      'Registre remise des livrets',
+      ['Stagiaire', 'Entreprise', 'Session', 'Remis le', 'Fait à', 'Documents remis', 'Restitué le', 'Restitution notée par'],
+      shownBooklets.map((b) => [b.trainee, b.company, b.session, frTime(b.signedAt), b.city, b.items, frTime(b.returnedAt), b.returnedBy])
+    );
+  }
+  function exportDepartures() {
+    downloadCsv(
+      'Registre départs anticipés',
+      ['Stagiaire', 'Entreprise', 'Session', 'Parti le', 'Motif', 'Fait à', 'Fin prévue de la formation'],
+      shownDepartures.map((d) => [d.trainee, d.company, d.session, frTime(d.departedAt), d.reason, d.city, d.sessionEnd ? fr(d.sessionEnd + 'T12:00:00Z') : ''])
+    );
+  }
   function exportJournal() {
     downloadCsv(
       'Journal de traçabilité',
@@ -169,6 +228,8 @@ export function TraceRegister({ loans, images, journal, loansError }: { loans: R
         <div className="trace-tabs" role="tablist" aria-label="Registre">
           <button type="button" role="tab" aria-selected={tab === 'prets'} className={tab === 'prets' ? 'on' : ''} onClick={() => setTab('prets')}><Shirt size={14} aria-hidden /> Prêts</button>
           <button type="button" role="tab" aria-selected={tab === 'image'} className={tab === 'image' ? 'on' : ''} onClick={() => setTab('image')}><Camera size={14} aria-hidden /> Droit à l’image</button>
+          <button type="button" role="tab" aria-selected={tab === 'livrets'} className={tab === 'livrets' ? 'on' : ''} onClick={() => setTab('livrets')}><BookOpen size={14} aria-hidden /> Livrets</button>
+          <button type="button" role="tab" aria-selected={tab === 'departs'} className={tab === 'departs' ? 'on' : ''} onClick={() => setTab('departs')}><LogOut size={14} aria-hidden /> Départs anticipés</button>
           <button type="button" role="tab" aria-selected={tab === 'journal'} className={tab === 'journal' ? 'on' : ''} onClick={() => setTab('journal')}><History size={14} aria-hidden /> Journal</button>
         </div>
         <label className="search">
@@ -203,7 +264,7 @@ export function TraceRegister({ loans, images, journal, loansError }: { loans: R
           </select>
         )}
         <span className="spacer" />
-        <button type="button" className="small" onClick={tab === 'prets' ? exportLoans : tab === 'image' ? exportImages : exportJournal}>
+        <button type="button" className="small" onClick={tab === 'prets' ? exportLoans : tab === 'image' ? exportImages : tab === 'livrets' ? exportBooklets : tab === 'departs' ? exportDepartures : exportJournal}>
           <Download size={14} aria-hidden /> Exporter (Excel)
         </button>
       </div>
@@ -284,6 +345,75 @@ export function TraceRegister({ loans, images, journal, loansError }: { loans: R
                     </td>
                     <td>{frTime(i.signedAt)}{i.city ? <div className="hint">fait à {i.city}</div> : null}</td>
                     <td>{i.session || <span className="hint">—</span>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )
+      )}
+
+      {tab === 'livrets' && (
+        booklets === null ? (
+          <p className="hint">Livrets indisponibles : exécute la migration 24 dans Supabase.</p>
+        ) : !shownBooklets.length ? (
+          <p className="empty">Aucune remise de livret enregistrée.</p>
+        ) : (
+          <div className="table-wrap">
+            <table className="data">
+              <thead>
+                <tr><th>Stagiaire</th><th>Documents remis</th><th>Signé le</th><th>Restitution</th></tr>
+              </thead>
+              <tbody>
+                {shownBooklets.map((b) => (
+                  <tr key={b.id}>
+                    <td>
+                      <Link href={`/stagiaires/${b.traineeId}`}><strong>{b.trainee}</strong></Link>
+                      {b.company && <div className="hint">{b.company}</div>}
+                      {b.session && <div className="hint">{b.sessionId ? <Link href={`/sessions/${b.sessionId}`}>{b.session}</Link> : b.session}</div>}
+                    </td>
+                    <td>{b.items || <span className="hint">—</span>}</td>
+                    <td>{frTime(b.signedAt)}{b.city ? <div className="hint">fait à {b.city}</div> : null}</td>
+                    <td>
+                      {b.returnedAt ? (
+                        <>
+                          <span className="badge validee">Restitué</span>
+                          <div className="hint">le {frTime(b.returnedAt)}{b.returnedBy ? ` · noté par ${b.returnedBy}` : ''}</div>
+                        </>
+                      ) : (
+                        <span className="hint">Remis au stagiaire</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )
+      )}
+
+      {tab === 'departs' && (
+        departures === null ? (
+          <p className="hint">Départs anticipés indisponibles : exécute la migration 56 dans Supabase.</p>
+        ) : !shownDepartures.length ? (
+          <p className="empty">Aucun départ anticipé enregistré.</p>
+        ) : (
+          <div className="table-wrap">
+            <table className="data">
+              <thead>
+                <tr><th>Stagiaire</th><th>Parti le</th><th>Motif</th><th>Fin prévue</th></tr>
+              </thead>
+              <tbody>
+                {shownDepartures.map((d) => (
+                  <tr key={d.id}>
+                    <td>
+                      <Link href={`/stagiaires/${d.traineeId}`}><strong>{d.trainee}</strong></Link>
+                      {d.company && <div className="hint">{d.company}</div>}
+                      {d.session && <div className="hint">{d.sessionId ? <Link href={`/sessions/${d.sessionId}`}>{d.session}</Link> : d.session}</div>}
+                    </td>
+                    <td><strong>{frTime(d.departedAt)}</strong>{d.city ? <div className="hint">signé à {d.city}</div> : null}</td>
+                    <td>{d.reason}</td>
+                    <td>{d.sessionEnd ? fr(d.sessionEnd + 'T12:00:00Z') : <span className="hint">—</span>}</td>
                   </tr>
                 ))}
               </tbody>

@@ -2916,3 +2916,4 @@ tr.trace-old td{opacity:.6}
 .dfp-bar span{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#22a35a,#08c46a);transition:width .4s}
 @media (max-width:640px){.dfp-day{grid-template-columns:1fr 1fr}.dfp-date{grid-column:1 / -1}}
 .dfp-half-top{flex-wrap:wrap;white-space:nowrap}
+.trace-tabs{max-width:100%;overflow-x:auto;scrollbar-width:none}.trace-tabs::-webkit-scrollbar{display:none}.trace-tabs button{white-space:nowrap}@media (max-width:640px){.trace-tabs button{flex:none}}
