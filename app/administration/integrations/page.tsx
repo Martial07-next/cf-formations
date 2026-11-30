@@ -2,6 +2,7 @@ import { createClient, getCurrentProfile } from '@/lib/supabase/server';
 import { AdminTabs } from '@/components/admin-tabs';
 import { DigiformaTestButton } from '@/components/digiforma-test-button';
 import { DigiformaSyncPanel } from '@/components/digiforma-sync-panel';
+import { DigiformaProgressCheck } from '@/components/digiforma-progress-check';
 import { CongesSyncPanel } from '@/components/conges-sync-panel';
 import { congesConfigured } from '@/lib/conges-sync';
 
@@ -125,6 +126,15 @@ export default async function IntegrationsPage() {
             log: settings?.digiforma_last_sync_log || null,
           }}
         />
+
+        <div className="panel">
+          <h2>Suivi Digiforma : émargements et satisfaction à chaud</h2>
+          <p className="hint">
+            Pour les sessions avec un lien « Accès formateur » : la synchronisation relit sur Digiforma les émargements non signés (matin / après-midi) et la satisfaction à
+            chaud, affichés sur le planning et dans le dossier. Ce bouton montre ce que l’API Digiforma de ton compte permet de lire.
+          </p>
+          <DigiformaProgressCheck />
+        </div>
 
         <div className="panel">
           <h2>Import direct par session</h2>

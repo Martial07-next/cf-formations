@@ -424,6 +424,20 @@ export default async function Page({
       })()
     : Promise.resolve(null);
   const { data: sessions } = await period.sessions;
+  // Ce qui reste à faire sur Digiforma (émargements, satisfaction), migration 81 : vide si elle manque.
+  const dfProgressP: Promise<Record<string, { text: string; ok: boolean }>> = (async () => {
+    const ids = ((sessions as any[]) || []).filter((s) => String(s.start_at).slice(0, 10) <= isoDate(new Date())).map((s) => s.id as string);
+    if (!ids.length) return {};
+    const { data, error } = await supabase.from('digiforma_progress').select('session_id, data').in('session_id', ids);
+    if (error) return {};
+    const { progressSummary } = await import('@/lib/digiforma-progress');
+    const out: Record<string, { text: string; ok: boolean }> = {};
+    for (const r of (data as any[]) || []) {
+      const sm = progressSummary(r.data);
+      if (sm) out[r.session_id] = sm;
+    }
+    return out;
+  })().catch(() => ({}));
   const missingTitlesP = loadMissingTitles(supabase, (sessions as any[]) || []).catch(() => ({} as Record<string, number>));
   const sessionIdsEarly = ((sessions as any[]) || []).map((s) => s.id as string);
   // Données des sessions affichées, en parallèle elles aussi.
@@ -654,6 +668,7 @@ export default async function Page({
         reservedSeats={reservedSeats}
         reservedPending={reservedPending}
         missingTitles={missingTitles}
+        dfProgress={await dfProgressP}
         poecTitles={poecTitles}
         createdBy={createdBy}
         renderedAt={Date.now()}

@@ -6,7 +6,7 @@ import { PlaceWizard } from '@/components/place-wizard';
 import type { CatalogMatch } from '@/lib/catalog-match';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ChevronLeft, ChevronRight, Plus, Search, Clock, Users, CornerDownRight, X, Inbox, Wrench, CalendarOff, CalendarPlus, CalendarDays, FolderCheck, Receipt, Hourglass, ClipboardCheck, FileClock, AlertTriangle, Keyboard, Building2, Link2, Trash2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, Search, Clock, Users, CornerDownRight, X, Inbox, Wrench, CalendarOff, CalendarPlus, CalendarDays, FolderCheck, Receipt, Hourglass, ClipboardCheck, FileClock, AlertTriangle, Keyboard, Building2, Link2, Trash2, CheckCircle2, PenLine } from 'lucide-react';
 import { dossierBadgeLabel, type DossierBadge } from '@/lib/billing';
 import { PHASE_LABEL, dayPhase, type SessionPhase } from '@/lib/session-phase';
 import { createSession } from '@/app/sessions/actions';
@@ -100,6 +100,7 @@ function SessionCard({
   reserved = 0,
   pendingSeats = 0,
   missingTitles = 0,
+  dfInfo = null,
   poec = null,
   by = null,
   mine = false,
@@ -130,6 +131,8 @@ function SessionCard({
   pendingSeats?: number;
   /** Titres d'habilitation demandés (recyclage) pas encore fournis. */
   missingTitles?: number;
+  /** Rappel Digiforma : émargements à signer, satisfaction à chaud. */
+  dfInfo?: { text: string; ok: boolean } | null;
   /** Parcours POEC auquel appartient la session. */
   poec?: string | null;
   /** Créée par (compte de l'équipe). */
@@ -177,6 +180,11 @@ function SessionCard({
       </span>
       {absence && (
         <span className="sc-absence"><CalendarOff size={11} aria-hidden /> Formateur {absenceText(absence)}</span>
+      )}
+      {dfInfo && (
+        <span className={`sc-df${dfInfo.ok ? ' ok' : ''}`} title="Relu sur Digiforma (émargements et satisfaction à chaud)">
+          {dfInfo.ok ? <CheckCircle2 size={11} aria-hidden /> : <PenLine size={11} aria-hidden />} {dfInfo.text}
+        </span>
       )}
       {missingTitles > 0 && (
         <span className="sc-titles" title="Recyclage : titre d’habilitation actuel demandé (tour de table, fichier ou QR code). Sans titre, l’attestation reste bloquée.">
@@ -227,6 +235,7 @@ export function Planning({
   reservedSeats = {},
   reservedPending = {},
   missingTitles = {},
+  dfProgress = {},
   poecTitles = {},
   createdBy = {},
   alerts = null,
@@ -272,6 +281,8 @@ export function Planning({
   reservedPending?: Record<string, number>;
   /** Titres d'habilitation manquants par session (recyclage). */
   missingTitles?: Record<string, number>;
+  /** Ce qui reste à faire sur Digiforma (émargements, satisfaction à chaud) : résumé court. */
+  dfProgress?: Record<string, { text: string; ok: boolean }>;
   poecTitles?: Record<string, string>;
   createdBy?: Record<string, string>;
   /** Bandeau de relances (équipe). */
@@ -637,6 +648,7 @@ export function Planning({
         reserved={reservedSeats[s.id] || 0}
         pendingSeats={reservedPending[s.id] || 0}
         missingTitles={missingTitles[s.id] || 0}
+        dfInfo={dfProgress[s.id] || null}
         poec={poecTitles[s.id] || null}
         by={createdBy[s.id] || null}
         external={externalOn(dayTrainers, s, dIso)}

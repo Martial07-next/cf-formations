@@ -2860,3 +2860,16 @@ tr.trace-old td{opacity:.6}
 .room-event-top{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.3px;color:color-mix(in srgb,var(--k) 80%,#000)}
 .room-event-title{font-weight:800;font-size:13px;line-height:1.25}
 .room-event small{display:inline-flex;align-items:center;gap:3px;font-size:11.5px;color:var(--muted)}
+.df-check{display:flex;flex-direction:column;gap:8px;align-items:flex-start}.df-check-out{white-space:pre-wrap;font-size:12.5px;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0;max-width:100%;overflow:auto}
+/* Dossier › sous « Accès formateur » : ce qui reste à faire sur Digiforma */
+.df-progress{margin-top:8px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface);display:grid;gap:6px;font-size:13.5px}
+.df-progress.warn{border-color:#f0d58a;background:#fffbea}
+.df-progress.ok{border-color:#9fd8bd;background:var(--ok-bg)}
+.df-progress-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.df-progress-head .small{margin-left:auto}
+.df-progress-list{margin:0;padding-left:18px;display:grid;gap:3px}
+.df-progress-ok{margin:0;color:var(--ok-ink);font-weight:700}
+.df-progress-sat{margin:0}
+/* Carte du planning : rappel Digiforma */
+.sc-df{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:800;color:#8a6100;background:#fff6d6;border-radius:999px;padding:1px 8px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc-df.ok{color:var(--ok-ink);background:var(--ok-bg)}

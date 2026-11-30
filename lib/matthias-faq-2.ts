@@ -175,6 +175,15 @@ Le certificateur **n'apparaît sur aucun document** : attestations, grilles, cer
 En grisé : les vraies sessions déjà sur le planning, pour voir les salles libres.`,
   },
   {
+    id: 'df-progress',
+    q: 'Émargements et satisfaction à chaud à faire sur Digiforma',
+    keys: ['emargement non signe', 'emargements non signes', 'signatures manquantes digiforma', 'satisfaction a chaud', 'satisfaction digiforma', 'reste a faire digiforma', 'pas signe', 'qui n a pas signe'],
+    a: `Pour les sessions avec un lien **« Accès formateur Digiforma »**, la plateforme relit Digiforma :
+- **Planning** : sur la carte, « Digiforma : 4 émarg. à signer (2 matin · 2 ap.-midi) · satisfaction 3/8 », ou « tout est fait » en vert ;
+- **Dossier de formation**, sous « Accès formateur » : le détail par demi-journée **passée** (qui n'a pas signé) et qui n'a pas fait la satisfaction à chaud, avec **« Actualiser »**.
+C'est relu à chaque synchronisation Digiforma. Administration › Intégrations › **« Analyser l'API »** montre ce que l'API Digiforma permet de lire.`,
+  },
+  {
     id: 'event-room',
     q: 'Évènement qui occupe une salle',
     keys: ['evenement salle', 'evenement dans une salle', 'reserver une salle', 'salle occupee', 'repas salle', 'job dating salle', 'evenement planning salle', 'bloquer salle'],

@@ -289,3 +289,32 @@ export async function digiformaDiagnostic(sessionId: string): Promise<Result<{ t
   }
   return { ok: true, text: lines.join('\n') };
 }
+
+/** Dossier › « Actualiser » : relit sur Digiforma les émargements et la satisfaction de la session. */
+export async function refreshDigiformaProgressNow(sessionId: string): Promise<Result<{ updated: number }>> {
+  const profile = await getCurrentProfile();
+  if (!profile) return FORBIDDEN;
+  const { staffOf } = await import('@/lib/session-staff');
+  if (!(await requireManager()) && !(await staffOf(sessionId))) return FORBIDDEN;
+  if (!process.env.DIGIFORMA_API_TOKEN) return { ok: false, error: 'Digiforma n’est pas connecté (clé à configurer dans Vercel).' };
+  const { refreshDigiformaProgress } = await import('@/lib/digiforma-progress');
+  // Écriture par le serveur (la table n'a pas de droit d'écriture pour les comptes).
+  const r = await refreshDigiformaProgress(createAdminClient() as any, { ids: [sessionId] });
+  if (r.error) return { ok: false, error: r.error };
+  revalidatePath(`/sessions/${sessionId}`);
+  revalidatePath('/');
+  return { ok: true, updated: r.updated };
+}
+
+/** Intégrations › « Analyser » : ce que l'API Digiforma permet de suivre (émargements, satisfaction). */
+export async function digiformaProgressCheck(): Promise<Result<{ text: string }>> {
+  const profile = await getCurrentProfile();
+  if (profile?.role !== 'admin') return FORBIDDEN;
+  if (!process.env.DIGIFORMA_API_TOKEN) return { ok: false, error: 'Digiforma n’est pas connecté (clé à configurer dans Vercel).' };
+  try {
+    const { digiformaProgressReport } = await import('@/lib/digiforma');
+    return { ok: true, text: await digiformaProgressReport() };
+  } catch (e: any) {
+    return { ok: false, error: e?.message || 'Analyse impossible.' };
+  }
+}

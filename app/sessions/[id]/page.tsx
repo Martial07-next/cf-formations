@@ -392,9 +392,12 @@ export default async function SessionDetailPage({
       }
     }
   }
+  // Ce qui reste à faire sur Digiforma (migration 81), relu par la synchronisation.
+  const { data: progRow } = dfLinks.length ? await supabase.from('digiforma_progress').select('data').eq('session_id', id).maybeSingle() : { data: null };
   const digiformaDocs = dfError
     ? null
     : {
+        progress: ((progRow as any)?.data as any) || null,
         links: dfLinks,
         none: isDfNone(dfRow as any),
         done: dfDoneMap(dfLinks, dfDoneRow as any),

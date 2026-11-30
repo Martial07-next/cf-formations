@@ -7,6 +7,7 @@ import { applyDigiformaDays, applyDigiformaPlace, attachToGroup, loadPlaceRefs, 
 import { withoutSessionOnly } from '@/lib/template-edit';
 import { People, isPlaceholder } from '@/lib/digiforma-people';
 import { parisNowKey } from '@/lib/paris-time';
+import { refreshDigiformaProgress } from '@/lib/digiforma-progress';
 
 export type SyncResult =
   | { ok: true; created: number; traineesLinked: number; skipped: number; past: number; log: string; remaining: number; changed: number }
@@ -524,6 +525,9 @@ export async function runDigiformaSync(supabase: SupabaseClient, budgetMs = 40_0
     }
   }
 
+  // Ce qui reste à faire sur Digiforma (émargements, satisfaction) : sessions commencées avec un lien formateur.
+  const progress = Date.now() < deadline ? await refreshDigiformaProgress(supabase, { deadline }) : { updated: 0 };
+
   const log =
     `${modulesSaved} module(s) à venir relu(s) sur ${processed.size}/${todo.length} session(s) en cours lue(s)` +
     (asModule ? ` (${asModule} sous-session(s) de parcours GEIQ / POEC prises comme modules)` : '') +
@@ -543,6 +547,8 @@ export async function runDigiformaSync(supabase: SupabaseClient, budgetMs = 40_0
       : 'Migration 66 à exécuter pour reprendre les salles et formateurs de Digiforma. ') +
     (modulesNamed ? `${modulesNamed} module(s) Digiforma nommé(s) sur les sessions (au lieu de « Jour 1, Jour 2… »). ` : '') +
     (daysCol ? (offDaysSet ? `${offDaysSet} jour(s) sans créneau sur Digiforma retiré(s) des sessions (heures et émargement). ` : '') : 'Migration 67 à exécuter pour suivre les jours réels des créneaux Digiforma. ') +
+    (progress.updated ? `Suivi émargements / satisfaction relu pour ${progress.updated} session(s). ` : '') +
+    (progress.error ? `Suivi émargements / satisfaction : ${progress.error} ` : '') +
     `${past} module(s) passé(s) ou lointain(s) ignoré(s).` +
     (remaining ? ` ${remaining} session(s) restante(s) : relance la synchronisation.` : '') +
     (listed.hasStatus
