@@ -17,8 +17,8 @@ export function progressSummary(p: DigiformaProgress | null | undefined): { text
     const left = p.satisfaction.expected - p.satisfaction.done;
     if (left > 0) parts.push(`satisfaction ${p.satisfaction.done}/${p.satisfaction.expected}`);
   }
+  // Seulement ce qui reste à faire : rien sur la carte quand tout est fait.
   if (parts.length) return { text: `Digiforma : ${parts.join(' · ')}`, ok: false };
-  if (p.signaturesAvailable || p.satisfaction) return { text: 'Digiforma : tout est fait', ok: true };
   return null;
 }
 
