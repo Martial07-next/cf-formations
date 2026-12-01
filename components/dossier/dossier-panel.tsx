@@ -41,6 +41,7 @@ import { AppreciationEditor } from '@/components/dossier/appreciation-editor';
 import { CERT_NATURES, certDone, isCertNature, type CertData, type CertNature } from '@/lib/certificat';
 import { saveCertificats } from '@/app/dossier/actions';
 import { AvisBlock } from '@/components/avis/avis-block';
+import { AiprDocRow, type AiprInfo } from '@/components/dossier/aipr-editor';
 import { ReussiteEditor, reussiteInputs, type ReussiteSession } from '@/components/dossier/reussite-editor';
 import { TitleFiles, TitleQrButton, downloadAllTitles } from '@/components/dossier/titles';
 import { HabilitationEditor, type HabSession } from '@/components/dossier/habilitation-editor';
@@ -89,6 +90,7 @@ export function DossierPanel({
   billingDone = null,
   appreciation = null,
   digiforma = null,
+  aipr = null,
   reussite = null,
   titleFiles = null,
   titleRequired = false,
@@ -120,6 +122,8 @@ export function DossierPanel({
   /** Remplaçant certains jours : jour → nom du formateur ce jour-là. */
   dayTrainerNames?: Record<string, string>;
   /** Lien Digiforma des autres documents à remplir (null si la migration 36 manque). */
+  /** Attestations de formation AIPR (migration 82) : formation AIPR. */
+  aipr?: AiprInfo | null;
   digiforma?: DigiformaInfo | null;
   /** Facturation faite (migration 30) ; null = pas de suivi de facturation. */
   billingDone?: boolean | null;
@@ -966,6 +970,7 @@ export function DossierPanel({
           </div>
         </div>
       )}
+      {aipr && <AiprDocRow sessionId={sessionId} info={aipr} canFill={canFill} />}
       {evalGrids && GRIDS.map((def) => evalGrids.grids[def.kind] && (
         <EvalGridRow
           key={def.kind}

@@ -133,7 +133,7 @@ Survole un lien pour voir à quoi il sert, ou tape **Ctrl K** puis un mot (ex. �
     id: 'aipr',
     q: 'Attestation de formation AIPR',
     keys: ['aipr', 'attestation aipr', 'ticket aipr', 'numero de ticket', 'identifiant centre', 'favorable', 'defavorable', 'examen aipr'],
-    a: `Sur une session **AIPR** (reconnue à son intitulé), la fiche de la session a un bloc **« Attestations de formation AIPR »**, rempli par le **formateur ou le bureau** :
+    a: `Sur une session **AIPR** (reconnue à son intitulé), le **Dossier de formation › Documents** a une ligne **« Attestations de formation AIPR »** : **« Remplir »** (formateur ou bureau) ouvre la saisie :
 - pour la session : **Identifiant** (ex. « Centre 1436 », repris de la dernière session AIPR), **Nature de l'action**, **Objectifs** (une ligne par objectif) ;
 - pour chaque stagiaire : **numéro de ticket** et **Favorable / Défavorable**.
 Tout s'enregistre seul. **« PDF »** sur une ligne = son attestation ; **« Télécharger les attestations »** = toutes celles prêtes, dans la charte CF Réseaux. Le dossier est complet quand chaque stagiaire a son ticket et son résultat.`,

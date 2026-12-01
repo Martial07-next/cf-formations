@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { CheckCircle2, Download, FileBadge, ThumbsDown, ThumbsUp } from 'lucide-react';
+import { CheckCircle2, Download, FileBadge, PenLine, ThumbsDown, ThumbsUp, X } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import { saveAipr } from '@/app/dossier/actions';
 import { AIPR_NATURES, AIPR_OBJECTIFS_DEFAUT, aiprDone, aiprReady, type AiprData, type AiprResult } from '@/lib/aipr';
 
@@ -27,7 +28,7 @@ export type AiprInfo = {
  * chaque stagiaire, le numéro de ticket et le résultat ; pour la session,
  * l'identifiant, la nature de l'action et les objectifs. Enregistré tout seul.
  */
-export function AiprEditor({ sessionId, info, canFill }: { sessionId: string; info: AiprInfo; canFill: boolean }) {
+export function AiprEditor({ sessionId, info, canFill, onClose }: { sessionId: string; info: AiprInfo; canFill: boolean; onClose?: () => void }) {
   const [data, setData] = useState<AiprData>(() => ({
     identifiant: info.data?.identifiant ?? info.lastIdentifiant ?? '',
     nature: info.data?.nature ?? AIPR_NATURES[0],
@@ -104,7 +105,7 @@ export function AiprEditor({ sessionId, info, canFill }: { sessionId: string; in
   }
 
   return (
-    <section className={`panel aipr${done ? ' done' : ''}`} id="aipr">
+    <section className={`aipr${onClose ? ' aipr-modal' : ' panel'}${done ? ' done' : ''}`} id="aipr">
       <div className="aipr-head">
         <h2>
           <FileBadge size={18} aria-hidden /> Attestations de formation AIPR
@@ -115,6 +116,11 @@ export function AiprEditor({ sessionId, info, canFill }: { sessionId: string; in
         <span className="aipr-save hint" aria-live="polite">
           {state === 'saving' ? 'Enregistrement…' : state === 'saved' ? 'Enregistré' : ''}
         </span>
+        {onClose && (
+          <button type="button" className="icon ghost" aria-label="Fermer" onClick={onClose}>
+            <X size={18} />
+          </button>
+        )}
       </div>
       <p className="hint">Rempli par le formateur ou le bureau : numéro de ticket et résultat de chaque stagiaire, puis télécharge les attestations.</p>
 
@@ -182,5 +188,51 @@ export function AiprEditor({ sessionId, info, canFill }: { sessionId: string; in
         {error && <span role="alert" className="field-error">{error}</span>}
       </div>
     </section>
+  );
+}
+
+/**
+ * Ligne « Attestations de formation AIPR » dans Documents (comme les fiches
+ * d'appréciation) : avancement et bouton « Remplir » qui ouvre la saisie.
+ */
+export function AiprDocRow({ sessionId, info, canFill }: { sessionId: string; info: AiprInfo; canFill: boolean }) {
+  const router = useRouter();
+  const ref = useRef<HTMLDialogElement>(null);
+  const [open, setOpen] = useState(false);
+  const ids = info.trainees.map((t) => t.id);
+  const ready = info.trainees.filter((t) => aiprReady(info.data?.trainees?.[t.id])).length;
+  const done = aiprDone(info.data, ids);
+  return (
+    <>
+      <div className="doc-list" style={{ marginBottom: 6 }}>
+        <div className="doc-item">
+          <FileBadge size={16} aria-hidden />
+          <span className="doc-item-main">
+            <strong>Attestations de formation AIPR</strong>
+            <small className="hint">Numéro de ticket et résultat (favorable / défavorable) de chaque stagiaire · {ready}/{info.trainees.length} prêtes</small>
+          </span>
+          {done ? (
+            <span className="badge validee"><CheckCircle2 size={12} aria-hidden /> Terminé</span>
+          ) : ready ? (
+            <span className="badge en_attente">En cours</span>
+          ) : (
+            <span className="badge brouillon">À remplir</span>
+          )}
+          <button
+            type="button"
+            className={`small${canFill && !done ? ' primary' : ''}`}
+            onClick={() => {
+              setOpen(true);
+              ref.current?.showModal();
+            }}
+          >
+            {canFill && !done ? <><PenLine size={14} aria-hidden /> Remplir</> : 'Ouvrir'}
+          </button>
+        </div>
+      </div>
+      <dialog ref={ref} className="modal modal-full" aria-label="Attestations de formation AIPR" onClose={() => { setOpen(false); router.refresh(); }}>
+        {open && <AiprEditor sessionId={sessionId} info={info} canFill={canFill} onClose={() => ref.current?.close()} />}
+      </dialog>
+    </>
   );
 }

@@ -1,4 +1,4 @@
-import { AiprEditor, type AiprInfo } from '@/components/dossier/aipr-editor';
+import { type AiprInfo } from '@/components/dossier/aipr-editor';
 import { isAipr, type AiprData } from '@/lib/aipr';
 import { Suspense } from 'react';
 import { ClosurePanel } from '@/components/closure-panel';
@@ -707,6 +707,7 @@ export default async function SessionDetailPage({
                         : null,
                     }
               }
+              aipr={aiprInfo}
               avis={await avisP}
               certificats={
                 // Certificats de réalisation (migration 72) : rempli par le formateur, téléchargé par le bureau.
@@ -733,7 +734,6 @@ export default async function SessionDetailPage({
               billingDone={billing ? billing.done : null}
             />
           )}
-        {aiprInfo && <AiprEditor sessionId={session.id} info={aiprInfo} canFill={canEditStartTimes(profile?.role) || isOwn} />}
       </>
     );
 
