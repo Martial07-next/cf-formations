@@ -39,7 +39,7 @@ Session Digiforma > **« Espace apprenant et accès »** :
 **3. Les mettre sur la plateforme** (fiche de la session > « Dossier de formation »)
 - **Le lien de l'intervenant** : **« Ajouter le lien Digiforma »**, colle le lien, enregistre (ou à la création, étape « Finaliser »).
   → Le formateur clique **« Accès formateur Digiforma »** : il **signe ses émargements** et **voit qui a signé**, puis coche « C'est fait sur Digiforma ».
-- **La liste des QR codes** : **« Documents / QR Codes propres à cette session »** > « Fichier PDF » = la liste, « Nom du document » = « QR codes émargement », « Qui le remplit ? » = **« Personne : document à consulter »** > **« Ajouter au dossier »**.
+- **La liste des QR codes** : plus besoin de la télécharger ! Dès que le lien « Accès formateur » est ajouté, **Documents › « QR codes Digiforma des stagiaires » › Ouvrir** affiche le QR code d'accès à l'extranet de chaque stagiaire, avec son nom et prénom (à imprimer ou projeter). Tu peux toujours déposer un PDF dans « Documents / QR Codes propres à cette session ».
   → Les stagiaires émargent en scannant leur QR code.
 
 Rien de tout ça n'arrive tout seul : c'est à faire **à la main** pour chaque session.`,

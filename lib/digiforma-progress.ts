@@ -26,7 +26,7 @@ export function progressSummary(p: DigiformaProgress | null | undefined): { text
 }
 
 /** Session Digiforma d'une session du planning (référence ou module placé). */
-async function dfIdsOf(supabase: SupabaseClient, sessions: { id: string; digiforma_ref: string | null }[]) {
+export async function dfIdsOf(supabase: SupabaseClient, sessions: { id: string; digiforma_ref: string | null }[]) {
   const out = new Map<string, string>();
   for (const s of sessions) {
     const base = String(s.digiforma_ref || '').split(':')[0].trim();

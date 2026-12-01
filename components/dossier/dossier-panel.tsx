@@ -780,6 +780,21 @@ export function DossierPanel({
       <h3 className="sub-heading">
         Documents <span className="hint">({progress.documents.done}/{progress.documents.needed} obligatoires terminés)</span>
       </h3>
+      {/* QR codes d'accès Digiforma des stagiaires : générés dès que le lien « Accès formateur » est renseigné. */}
+      {digiforma && digiforma.links.length > 0 && (
+        <div className="doc-list" style={{ marginBottom: 6 }}>
+          <div className="doc-item">
+            <QrCode size={16} aria-hidden />
+            <span className="doc-item-main">
+              <strong>QR codes Digiforma des stagiaires</strong>
+              <small className="hint">Accès à l’extranet de chaque stagiaire (émargement, satisfaction), avec son nom · à imprimer ou projeter</small>
+            </span>
+            <a className="btn small" href={`/sessions/${sessionId}/qr-codes`} target="_blank" rel="noopener">
+              Ouvrir
+            </a>
+          </div>
+        </div>
+      )}
       {/* Avis clients : QR codes et présentation, dans chaque session (au-dessus du tour de table). */}
       {avis && <AvisBlock avis={avis} />}
       {tdt && (

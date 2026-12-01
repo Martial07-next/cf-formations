@@ -1506,3 +1506,38 @@ export async function digiformaSessionProgress(dfId: string, from: string, to: s
   return { allStarted: upcoming === 0, signTypes: [...signTypes].slice(0, 10), halves: halves.sort((a, b) => a.day.localeCompare(b.day) || (a.half === 'matin' ? -1 : 1) - (b.half === 'matin' ? -1 : 1)), satisfaction, signaturesAvailable: Boolean(signOnSlot), checkedAt };
 }
 
+
+/* ------------------------------------------------------------------------
+ * Liens d'accès à l'extranet des stagiaires (CustomerTrainee.extranetUrl) :
+ * les QR codes de la page « Accès » de Digiforma sont générés à partir d'eux.
+ * ---------------------------------------------------------------------- */
+
+export type ExtranetLink = { traineeId: string; firstName: string | null; lastName: string; email: string | null; url: string };
+
+/** Stagiaires d'une session Digiforma et leur lien extranet (vide si l'API ne le donne pas). */
+export async function digiformaExtranetLinks(dfId: string): Promise<{ available: boolean; links: ExtranetLink[] }> {
+  const f = await schemaFields();
+  const sh = await sessionShape();
+  const st = await statusShape();
+  const ctT = st.custT && st.ctField ? f[`${st.custT}.${st.ctField}#type`]?.[0] || null : null;
+  const ctLeaf = ctT ? f[`${ctT}#leaf`] || [] : [];
+  if (!sh.oneField || !st.custField || !st.ctField || !st.ctTrainee || !ctLeaf.includes('extranetUrl')) return { available: false, links: [] };
+  const hidden = ctLeaf.includes('hiddenExtranet') ? 'hiddenExtranet' : '';
+  const data = await digiformaFetch(
+    `query($id: ID!) { s: ${sh.oneField}(id: $id) { id cu: ${st.custField} { ct: ${st.ctField} { id extranetUrl ${hidden} tr: ${st.ctTrainee} { id firstName lastName email } } } } }`,
+    { id: dfId }
+  );
+  const seen = new Set<string>();
+  const links: ExtranetLink[] = [];
+  for (const c of data?.s?.cu || []) {
+    for (const ct of c?.ct || []) {
+      const t = ct?.tr;
+      const url = String(ct?.extranetUrl || '').trim();
+      if (!t || !url || ct?.hiddenExtranet === true || seen.has(String(t.id))) continue;
+      seen.add(String(t.id));
+      links.push({ traineeId: String(t.id), firstName: t.firstName || null, lastName: t.lastName || '', email: t.email || null, url });
+    }
+  }
+  links.sort((a, b) => `${a.lastName} ${a.firstName || ''}`.localeCompare(`${b.lastName} ${b.firstName || ''}`, 'fr'));
+  return { available: true, links };
+}
