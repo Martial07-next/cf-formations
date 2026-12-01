@@ -786,8 +786,8 @@ export function DossierPanel({
           <div className="doc-item">
             <QrCode size={16} aria-hidden />
             <span className="doc-item-main">
-              <strong>QR codes Digiforma des stagiaires</strong>
-              <small className="hint">Accès à l’extranet de chaque stagiaire (émargement, satisfaction), avec son nom · à imprimer ou projeter</small>
+              <strong>{digiforma.trainees.length === 1 ? 'QR code Digiforma du stagiaire' : 'QR codes Digiforma des stagiaires'}</strong>
+              <small className="hint">{digiforma.trainees.length === 1 ? 'Accès à son extranet (émargement, satisfaction), avec son nom' : 'Accès à l’extranet de chaque stagiaire (émargement, satisfaction), avec son nom'} · à imprimer ou projeter</small>
             </span>
             <a className="btn small" href={`/sessions/${sessionId}/qr-codes`} target="_blank" rel="noopener">
               Ouvrir

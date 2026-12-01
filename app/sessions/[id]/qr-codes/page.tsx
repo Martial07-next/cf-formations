@@ -37,6 +37,7 @@ export default async function QrCodesPage({ params }: { params: Promise<{ id: st
                 <p>{r.period}</p>
               </div>
             </header>
+            <h2 className="qr-sheet-title">{r.qrs.length === 1 ? 'QR code Digiforma du stagiaire' : 'QR codes Digiforma des stagiaires'}</h2>
             <p className="qr-sheet-help">Scanne ton QR code avec l’appareil photo de ton téléphone : tu arrives sur ton espace Digiforma pour <b>émarger</b> et répondre au <b>questionnaire de satisfaction</b>.</p>
             {!r.qrs.length ? (
               <p className="empty">Aucun stagiaire avec un accès extranet sur Digiforma pour cette session.</p>
