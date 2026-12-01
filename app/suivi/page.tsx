@@ -4,6 +4,7 @@ import { createClient, getCurrentProfile, canManage } from '@/lib/supabase/serve
 import { loadStaff, internalStaff } from '@/lib/tracking';
 import { FollowupCell } from '@/components/tracking/session-tracking';
 import { formatSessionPeriod } from '@/lib/week';
+import { parisNowKey } from '@/lib/paris-time';
 
 export const metadata = { title: 'Relances · CF Réseaux' };
 
@@ -29,7 +30,8 @@ export default async function SuiviPage({ searchParams }: { searchParams: Promis
       'session_id, trainee_id, added_by, added_at, status_by, status_at, followup_by, followup_count, last_followup_at, last_followup_by, followup_note, trainees(full_name, company, email), sessions!inner(id, title, start_at, end_at)'
     )
     .eq('status', 'en_attente')
-    .gte('sessions.end_at', today)
+    // Seulement les sessions pas encore commencées : après le début, un stagiaire en attente ne viendra plus.
+    .gt('sessions.start_at', parisNowKey())
     .limit(1000);
   if (who === 'personne') waitingQuery = waitingQuery.is('followup_by', null);
   else if (who !== 'tous') waitingQuery = waitingQuery.eq('followup_by', who);

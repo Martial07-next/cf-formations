@@ -1,3 +1,4 @@
+import { parisNowKey } from '@/lib/paris-time';
 import { readDfLinks, uncoveredTrainees, isDfNone } from '@/lib/digiforma-links';
 
 /**
@@ -63,6 +64,7 @@ export async function sessionsWithoutDigiforma(supabase: any, ids: string[]): Pr
 
 export function sessionAlerts(rows: any[], todayIso: string, noDigiforma?: Map<string, number>): SessionAlert[] {
   const today = new Date(todayIso + 'T00:00:00Z').getTime();
+  const nowKey = parisNowKey();
   const out: SessionAlert[] = [];
   for (const s of rows) {
     const trainees = (s.session_trainees as any[]) || [];
@@ -76,7 +78,8 @@ export function sessionAlerts(rows: any[], todayIso: string, noDigiforma?: Map<s
     const dfMissing = noDigiforma?.get(s.id);
     if (dfMissing === 0) reasons.push('lien Digiforma manquant');
     else if (dfMissing) reasons.push(`${dfMissing} stagiaire${dfMissing > 1 ? 's' : ''} sans lien Digiforma`);
-    if (waiting) reasons.push(`${waiting} stagiaire${waiting > 1 ? 's' : ''} en attente`);
+    // Session commencée : un stagiaire encore « en attente » ne viendra plus, plus de relance.
+    if (waiting && String(s.start_at).slice(0, 16) > nowKey) reasons.push(`${waiting} stagiaire${waiting > 1 ? 's' : ''} en attente`);
     if (!reasons.length) continue;
     const manager = Array.isArray(s.manager) ? s.manager[0] : s.manager;
     const days = Math.round((new Date(s.start_at.slice(0, 10) + 'T00:00:00Z').getTime() - today) / 86400000);
