@@ -1524,7 +1524,7 @@ export async function digiformaExtranetLinks(dfId: string): Promise<{ available:
   if (!sh.oneField || !st.custField || !st.ctField || !st.ctTrainee || !ctLeaf.includes('extranetUrl')) return { available: false, links: [] };
   const hidden = ctLeaf.includes('hiddenExtranet') ? 'hiddenExtranet' : '';
   const data = await digiformaFetch(
-    `query($id: ID!) { s: ${sh.oneField}(id: $id) { id cu: ${st.custField} { ct: ${st.ctField} { id extranetUrl ${hidden} tr: ${st.ctTrainee} { id firstName lastName email } } } } }`,
+    `query($id: ID!) { s: ${sh.oneField}(id: $id) { id cu: ${st.custField} { ct: ${st.ctField} { id extranetUrl ${hidden} tr: ${st.ctTrainee} { ${await traineeSelection()} } } } } }`,
     { id: dfId }
   );
   const seen = new Set<string>();
