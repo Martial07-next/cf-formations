@@ -912,7 +912,10 @@ export async function buildAiprPdf(input: AiprPdfInput): Promise<Uint8Array> {
     text(page, `Fait à ${input.legal?.city || 'Cuincy'}, le ${longDate(input.endDate)}`, 23.1, 160, 13.88, f.bold);
     text(page, `Par ${input.representant}`, 23.1, 141.3, 13.88, f.bold);
     text(page, 'Représentant de CF Réseaux', 23.1, 123.3, 12.88, f.regular);
-    footer(page, f, 'ATTESTATION DE FORMATION', 'AIPR', 255, { agrement: input.agrement || null, legal: input.legal } as any);
+    // Pied de page : seulement « ATTESTATION DE FORMATION », centré dans le bandeau (sans agrément).
+    footer(page, f, '', '', 0, { agrement: null, legal: input.legal } as any);
+    const ft = keep(f.title, 'ATTESTATION DE FORMATION');
+    gradientText(page, f.title, ft, 309 - f.title.widthOfTextAtSize(ft, 11) / 2, 24.6, 11);
   }
   return ctx.doc.save();
 }
