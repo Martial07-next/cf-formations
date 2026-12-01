@@ -815,3 +815,104 @@ export async function buildCertificatsPdf(input: CertificatInput): Promise<Uint8
   }
   return ctx.doc.save();
 }
+
+/* ------------------------------------------------------------------------
+ * Attestation de formation AIPR (migration 82) : une page par stagiaire,
+ * avec le numéro de ticket, l'identifiant, la nature de l'action, les
+ * objectifs et le résultat (favorable / défavorable).
+ * ---------------------------------------------------------------------- */
+
+export type AiprPdfInput = {
+  trainees: { id: string; name: string; company?: string | null }[];
+  title: string;
+  startDate: string;
+  endDate: string;
+  hours: number;
+  days: number;
+  place: string | null;
+  identifiant: string | null;
+  nature: string | null;
+  objectifs: string;
+  entries: Record<string, { ticket?: string; result?: 'favorable' | 'defavorable' }>;
+  representant: string;
+  agrement?: string | null;
+  cachet: string | null;
+  legal?: FinFormationInput['legal'];
+};
+
+export async function buildAiprPdf(input: AiprPdfInput): Promise<Uint8Array> {
+  const { ctx, tpl } = await setup('/templates/attestation-fin-formation.pdf');
+  ctx.doc.setTitle(`Attestations de formation AIPR - ${input.title}`);
+  ctx.doc.setAuthor('CF Réseaux');
+  ctx.cachet = await embedCachet(ctx.doc, input.cachet);
+  const [bg] = await ctx.doc.embedPdf(tpl, [0]);
+  const { f } = ctx;
+  const B = 12.5;
+  const step = 17.3;
+  for (const t of input.trainees) {
+    const e = input.entries[t.id] || {};
+    const page = ctx.doc.addPage([W, H]);
+    page.drawPage(bg, { x: 0, y: -7.83, width: W, height: H });
+    text(page, 'ATTESTATION DE', 18.7, 726.3, 38.7, f.title);
+    text(page, 'FORMATION AIPR', 18.7, 685.9, 38.7, f.title);
+
+    let y = labelValue(page, { text: 'Je soussigné(e) ', font: f.regular }, { text: input.representant, font: f.bold }, 14, 632.5, 19);
+    y = richLine(page, f, [
+      { t: 'représentant de l’organisme de formation ', font: f.regular },
+      { t: 'CF Réseaux', font: f.bold },
+      { t: ', atteste que :', font: f.regular },
+    ], 14, y - 19, 19);
+
+    // Stagiaire
+    y -= 32;
+    heading(page, ctx, 'STAGIAIRE', y);
+    y -= 24;
+    text(page, `M./Mme → ${t.name}`, 23.1, y, 13.88, f.bold);
+    y = labelValue(page, { text: 'a réalisé la formation → ', font: f.semibold }, { text: input.title, font: f.bold }, 12.88, y - step - 1, 18);
+
+    // Formation
+    y -= 32;
+    heading(page, ctx, 'FORMATION', y);
+    y -= 6;
+    const rows: [string, string][] = [
+      ['Lieu de la formation → ', input.place || 'CF Réseaux'],
+      ['Dates de la formation → ', longPeriod(input.startDate, input.endDate)],
+      ['Durée de la formation → ', `${hoursText(input.hours)} (${formatDays(input.days)})`],
+      ['Nature de l’action de formation → ', input.nature || 'Action de formation'],
+      ['Identifiant → ', input.identifiant || '—'],
+      ['Numéro de ticket → ', String(e.ticket || '—')],
+    ];
+    for (const [label, value] of rows) y = labelValue(page, { text: label, font: f.semibold }, { text: value, font: f.bold }, B, y - step - 1, 17);
+
+    // Objectifs
+    y -= 32;
+    heading(page, ctx, 'OBJECTIFS DE LA FORMATION', y);
+    y -= 8;
+    for (const o of objectiveLines(input.objectifs)) {
+      for (const [i, l] of wrapText(f.regular, o.text, 11.5, 572 - 40).entries()) {
+        y -= 15;
+        if (i === 0) text(page, '•', 26, y, 11.5, f.bold);
+        text(page, l, 38, y, 11.5, f.regular);
+      }
+    }
+
+    // Résultat
+    y -= 32;
+    heading(page, ctx, 'RÉSULTAT', y);
+    y -= step + 4;
+    checkbox(page, 24, y, e.result === 'favorable');
+    text(page, 'Favorable', 38, y, 13.5, e.result === 'favorable' ? f.bold : f.regular);
+    checkbox(page, 160, y, e.result === 'defavorable');
+    text(page, 'Défavorable', 174, y, 13.5, e.result === 'defavorable' ? f.bold : f.regular);
+
+    // Signature
+    stamp(page, ctx.cachet, { x: 376.5, y: 92, w: 150, h: 70 });
+    text(page, 'CACHET ET SIGNATURE', 390.5, 168, 13.65, f.semibold);
+    // Le jour de l'examen (fin de la formation), comme l'attestation AIPR officielle.
+    text(page, `Fait à ${input.legal?.city || 'Cuincy'}, le ${longDate(input.endDate)}`, 23.1, 160, 13.88, f.bold);
+    text(page, `Par ${input.representant}`, 23.1, 141.3, 13.88, f.bold);
+    text(page, 'Représentant de CF Réseaux', 23.1, 123.3, 12.88, f.regular);
+    footer(page, f, 'ATTESTATION DE FORMATION', 'AIPR', 255, { agrement: input.agrement || null, legal: input.legal } as any);
+  }
+  return ctx.doc.save();
+}

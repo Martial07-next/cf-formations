@@ -623,3 +623,24 @@ export async function setSessionIrve(sessionId: string, value: boolean | null, k
   refresh(sessionId);
   return { ok: true };
 }
+
+/** Attestation de formation AIPR (migration 82) : ticket, résultat, identifiant, nature, objectifs. */
+export async function saveAipr(sessionId: string, data: unknown, traineeIds: string[]): Promise<Result> {
+  const r = await fillRights(sessionId);
+  if (!r) return FORBIDDEN;
+  const { cleanAipr, aiprDone } = await import('@/lib/aipr');
+  const clean = cleanAipr(data);
+  const completed = aiprDone(clean, traineeIds.filter((id) => /^[0-9a-f-]{36}$/i.test(id)));
+  const now = new Date().toISOString();
+  const { error } = await r.supabase.from('session_forms').upsert(
+    { session_id: sessionId, kind: 'aipr', data: clean, completed, completed_at: completed ? now : null, updated_by: r.profile.id, updated_at: now },
+    { onConflict: 'session_id,kind' }
+  );
+  if (error) {
+    return {
+      ok: false,
+      error: /session_forms|kind_check|schema cache|does not exist|violates check/i.test(error.message) ? 'Exécute d’abord la migration 82 (supabase/migration_phase82.sql) dans Supabase.' : error.message,
+    };
+  }
+  return { ok: true };
+}

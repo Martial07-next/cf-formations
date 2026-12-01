@@ -1,3 +1,5 @@
+import { AiprEditor, type AiprInfo } from '@/components/dossier/aipr-editor';
+import { isAipr, type AiprData } from '@/lib/aipr';
 import { Suspense } from 'react';
 import { ClosurePanel } from '@/components/closure-panel';
 import { BackLink } from '@/components/back-link';
@@ -553,6 +555,27 @@ export default async function SessionDetailPage({
   );
 
   // Blocs de travail (dossier) : juste après les stagiaires.
+  // Attestation de formation AIPR (migration 82) : formation AIPR d'après son intitulé.
+  const tplTitle = (Array.isArray((session as any).templates) ? (session as any).templates[0] : (session as any).templates)?.title || null;
+  let aiprInfo: AiprInfo | null = null;
+  if (isAipr(session.title, tplTitle) && !dossierError) {
+    const { data: lastRows } = await supabase.from('session_forms').select('data, updated_at').eq('kind', 'aipr').neq('session_id', session.id).order('updated_at', { ascending: false }).limit(1);
+    aiprInfo = {
+      data: (formOf('aipr')?.data as AiprData) || null,
+      lastIdentifiant: ((lastRows as any[]) || [])[0]?.data?.identifiant || null,
+      trainees: validatedTrainees,
+      title: session.title,
+      startDate: session.start_at.slice(0, 10),
+      endDate: session.end_at.slice(0, 10),
+      hours,
+      days: countDays(dayHours(session.start_at, session.end_at, (dayRows as any) || []).map((d) => d.minutes)),
+      place: room?.is_holding ? null : trainingPlace(room),
+      representant: REUSSITE_SIGNATAIRE,
+      agrement: ((settings as any)?.agrement as string) || null,
+      cachet: editable ? ((settings as any)?.cachet_image as string) || null : null,
+      legal,
+    };
+  }
   const workPanels = (
       <>
 
@@ -710,6 +733,7 @@ export default async function SessionDetailPage({
               billingDone={billing ? billing.done : null}
             />
           )}
+        {aiprInfo && <AiprEditor sessionId={session.id} info={aiprInfo} canFill={canEditStartTimes(profile?.role) || isOwn} />}
       </>
     );
 

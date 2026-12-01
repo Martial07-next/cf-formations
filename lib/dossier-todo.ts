@@ -1,3 +1,4 @@
+import { isAipr } from '@/lib/aipr';
 import { DF_NONE } from '@/lib/digiforma-links';
 import { habEnabled } from '@/lib/habilitation';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -60,6 +61,7 @@ export async function computeDossierTodo(
     { data: arForms },
     { data: habForms },
     { data: certForms },
+    aiprRes,
   ] = await Promise.all([
     supabase
       .from('dossier_documents')
@@ -75,7 +77,10 @@ export async function computeDossierTodo(
     formsOf('reussite'),
     formsOf('habilitation'),
     formsOf('certificat'),
+    // Attestations AIPR (migration 82) : formation AIPR d'après son intitulé.
+    formsOf('aipr'),
   ]);
+  const aiprForms = (aiprRes as any).error ? null : ((aiprRes as any).data as any[]) || [];
   const tpls = (tplRows as any[]) || [];
   const sess = (sessRows as any[]) || [];
   const tdtOff = new Set(tpls.filter((t) => t.tour_de_table === false).map((t) => t.id));
@@ -117,6 +122,9 @@ export async function computeDossierTodo(
         ...(s.template_id && arOn.has(s.template_id) ? [{ completed: ((arForms as any[]) || []).some((f) => f.session_id === s.id && f.completed) }] : []),
         ...(s.template_id && habOn.has(s.template_id) ? [{ completed: ((habForms as any[]) || []).some((f) => f.session_id === s.id && f.completed) }] : []),
         ...(s.template_id && certOn.has(s.template_id) ? [{ completed: ((certForms as any[]) || []).some((f) => f.session_id === s.id && f.completed) }] : []),
+        ...(aiprForms && isAipr(((sess as any[]).find((x) => x.id === s.id) || {}).title, tpls.find((t) => t.id === s.template_id)?.title)
+          ? [{ completed: aiprForms.some((f) => f.session_id === s.id && f.completed) }]
+          : []),
         ...(dfOn.has(s.id) ? [{ completed: ((dfForms as any[]) || []).some((f) => f.session_id === s.id && f.completed) }] : []),
       ],
     };

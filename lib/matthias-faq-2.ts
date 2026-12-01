@@ -130,6 +130,15 @@ Survole un lien pour voir à quoi il sert, ou tape **Ctrl K** puis un mot (ex. �
 **Clôturer** ouvre l'écran de clôture en haut de la fiche : les 4 points à régler avec leur bouton, et **« Télécharger le dossier complet »** (un seul PDF). Quand tout est fait : **« Session clôturée »** et la ligne disparaît d'À faire.`,
   },
   {
+    id: 'aipr',
+    q: 'Attestation de formation AIPR',
+    keys: ['aipr', 'attestation aipr', 'ticket aipr', 'numero de ticket', 'identifiant centre', 'favorable', 'defavorable', 'examen aipr'],
+    a: `Sur une session **AIPR** (reconnue à son intitulé), la fiche de la session a un bloc **« Attestations de formation AIPR »**, rempli par le **formateur ou le bureau** :
+- pour la session : **Identifiant** (ex. « Centre 1436 », repris de la dernière session AIPR), **Nature de l'action**, **Objectifs** (une ligne par objectif) ;
+- pour chaque stagiaire : **numéro de ticket** et **Favorable / Défavorable**.
+Tout s'enregistre seul. **« PDF »** sur une ligne = son attestation ; **« Télécharger les attestations »** = toutes celles prêtes, dans la charte CF Réseaux. Le dossier est complet quand chaque stagiaire a son ticket et son résultat.`,
+  },
+  {
     id: 'tracabilite',
     q: 'Traçabilité : droits à l’image, vêtements et baudriers prêtés',
     keys: ['tracabilite', 'tracabilite droit a l image', 'tracabilite vetements', 'registre', 'registre departs anticipes', 'liste des departs anticipes', 'registre livrets', 'livrets remis', 'registre des prets', 'qui a prete', 'vetements pas rendus', 'baudriers pas rendus', 'pret en retard', 'droit a l image registre', 'retirer accord', 'retrait droit image', 'journal', 'preuve signature', 'historique autorisations', 'export prets'],
