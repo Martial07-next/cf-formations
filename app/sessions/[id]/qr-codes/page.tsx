@@ -31,7 +31,7 @@ export default async function QrCodesPage({ params }: { params: Promise<{ id: st
           <div className="qr-sheet">
             <header className="qr-sheet-head">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/logo-cf-reseaux.svg" alt="CF Réseaux" className="qr-sheet-logo" />
+              <img src="/logo-cf-reseaux-dark.svg" alt="CF Réseaux" className="qr-sheet-logo" />
               <div>
                 <h1>{r.title}</h1>
                 <p>{r.period}</p>
