@@ -2942,3 +2942,4 @@ tr.trace-old td{opacity:.6}
   .qr-card{padding:3mm 2mm}
   .qr-code{width:34mm;height:34mm}
 }
+.page-error{max-width:560px;margin:40px auto;text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:28px 24px;box-shadow:var(--shadow-sm)}.page-error svg{color:var(--cf-red-ink)}.page-error h1{font-size:20px;margin:0}.page-error p{margin:0;color:var(--muted)}.page-error code{font-size:12.5px;background:var(--surface-2);padding:3px 8px;border-radius:8px}.page-error-actions{display:flex;gap:8px;margin-top:6px;flex-wrap:wrap;justify-content:center}

@@ -22,7 +22,7 @@ const key = (s: string) =>
  * seulement si le lien Digiforma « Accès formateur » est renseigné. Les liens
  * viennent de Digiforma (un par stagiaire), les QR codes sont générés ici.
  */
-export async function loadExtranetQrs(
+async function loadExtranetQrsUnsafe(
   supabase: SupabaseClient,
   sessionId: string
 ): Promise<{ ok: true; title: string; period: string; qrs: ExtranetQr[] } | { ok: false; error: string }> {
@@ -54,4 +54,16 @@ export async function loadExtranetQrs(
   const st = String((s as any).start_at);
   const en = String((s as any).end_at);
   return { ok: true, title: (s as any).title, period: st.slice(0, 10) === en.slice(0, 10) ? fr(st) : `du ${fr(st)} au ${fr(en)}`, qrs };
+}
+
+/** Même chose, sans jamais faire planter la page : l'erreur est renvoyée en message. */
+export async function loadExtranetQrs(
+  supabase: SupabaseClient,
+  sessionId: string
+): Promise<{ ok: true; title: string; period: string; qrs: ExtranetQr[] } | { ok: false; error: string }> {
+  try {
+    return await loadExtranetQrsUnsafe(supabase, sessionId);
+  } catch (e: any) {
+    return { ok: false, error: `Lecture Digiforma impossible : ${String(e?.message || e).slice(0, 300)}` };
+  }
 }
