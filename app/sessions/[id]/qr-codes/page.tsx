@@ -4,6 +4,7 @@ import { staffOf } from '@/lib/session-staff';
 import { loadExtranetQrs } from '@/lib/extranet-qr';
 import { BackLink } from '@/components/back-link';
 import { PrintButton } from '@/components/print-button';
+import { QrGrid } from '@/components/qr-grid';
 
 export const metadata = { title: 'QR codes Digiforma · CF Réseaux' };
 
@@ -40,17 +41,7 @@ export default async function QrCodesPage({ params }: { params: Promise<{ id: st
             {!r.qrs.length ? (
               <p className="empty">Aucun stagiaire avec un accès extranet sur Digiforma pour cette session.</p>
             ) : (
-              <ul className="qr-grid">
-                {r.qrs.map((q) => (
-                  <li key={q.url} className="qr-card">
-                    <span className="qr-code" dangerouslySetInnerHTML={{ __html: q.svg }} />
-                    <span className="qr-name">
-                      <b>{q.lastName}</b>
-                      <span>{q.firstName}</span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
+              <QrGrid qrs={r.qrs} />
             )}
           </div>
         )}
