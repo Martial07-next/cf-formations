@@ -2,13 +2,14 @@
 
 import { useEffect, useRef, useState, useTransition } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   Plus, X, Trash2, UserPlus, Search, Link2, Mail, Copy, Pencil, RefreshCcw, PenLine, Unlink, Briefcase, Check, RotateCcw,
 } from 'lucide-react';
 import {
   addProgramTrainees, createProgramTrainee, updateProgramTrainee, removeProgramTrainee, searchTrainees,
   attachSessions, detachSession, syncProgramSessions, addPeriod, updatePeriod, deletePeriod,
-  saveConvention, signAsCf, resetConventionSignatures, renewConventionLinks, renewFtLink, deleteProgram,
+  saveConvention, signAsCf, resetConventionSignatures, renewConventionLinks, renewFtLink, deleteProgram, createMissingConventions,
 } from '@/app/poec/actions';
 import { createSession } from '@/app/sessions/actions';
 import { SessionForm, type FormRoom, type FormTrainer, type FormTemplate } from '@/components/session-form';
@@ -496,6 +497,25 @@ export function ConventionsPanel({
   const periodOf = (c: Convention) => periods.find((p) => p.id === c.period_id)!;
   const pdf = (c: Convention): ConventionPdfData => ({ convention: c, traineeName: name(c.trainee_id), period: periodOf(c), programTitle: program.title, director, legal });
   const toSign = conventions.filter((c) => !c.cf_signed_at);
+  // Conventions manquantes (période ajoutée par Digiforma, stagiaire ajouté ensuite…) : créées toutes seules.
+  const router = useRouter();
+  const missing = periods.reduce((n, p) => n + members.filter((m) => !conventions.some((c) => c.period_id === p.id && c.trainee_id === m.trainee_id)).length, 0);
+  const tried = useRef(false);
+  const [creating, setCreating] = useState(false);
+  const createMissing = async () => {
+    setCreating(true);
+    const r = await createMissingConventions(program.id);
+    setCreating(false);
+    if (!r.ok) setError(r.error);
+    else router.refresh();
+  };
+  useEffect(() => {
+    if (missing > 0 && !tried.current) {
+      tried.current = true;
+      createMissing();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [missing]);
 
   if (!periods.length) {
     return <p className="empty">Ajoute une période de stage : une convention sera préparée pour chaque stagiaire.</p>;
@@ -504,6 +524,17 @@ export function ConventionsPanel({
   return (
     <>
       {error && !editing && !signing && <div role="alert" className="alert alert-error">{error}</div>}
+      {missing > 0 && (
+        <div role="status" className="alert alert-warning conv-missing">
+          {creating ? 'Création des conventions…' : `${missing} convention${missing > 1 ? 's' : ''} pas encore créée${missing > 1 ? 's' : ''}.`}
+          {!creating && (
+            <button type="button" className="small primary" onClick={createMissing}>
+              Créer les conventions
+            </button>
+          )}
+        </div>
+      )}
+      {!members.length && <p className="hint">Ajoute les stagiaires du groupe : une convention est préparée pour chacun, sur chaque période de stage.</p>}
       <div className="form-actions" style={{ marginBottom: 14 }}>
         {toSign.length > 0 && (
           <button type="button" className="primary" onClick={() => { setError(null); setSigning(toSign.map((c) => c.id)); }}>

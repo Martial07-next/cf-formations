@@ -2989,3 +2989,4 @@ tr.trace-old td{opacity:.6}
 @media (max-width:760px){.aipr-common{grid-template-columns:1fr}.aipr-list li{grid-template-columns:1fr 1fr}.aipr-name{grid-column:1 / -1}}
 @media (max-width:760px){.aipr-list li{grid-template-columns:1fr}.aipr-name{grid-column:auto}.aipr-result{width:100%}.aipr-result button{flex:1;justify-content:center}.aipr-list li > .small{justify-self:end}}
 .aipr-modal{padding:18px 22px 22px;overflow:auto;max-height:100%}.aipr-modal .aipr-head .icon{margin-left:4px}
+.conv-missing{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}

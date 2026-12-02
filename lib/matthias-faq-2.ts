@@ -517,7 +517,7 @@ La plateforme évite déjà les doublons (même e-mail, même nom sans accents, 
     bureau: true,
     a: `**Tableau de bord > Parcours POEC et personnalisés** : crée le parcours (dates, stagiaires du groupe, formations, périodes de stage).
 - Les sessions du parcours portent son badge sur le planning ; les stages apparaissent en évènements.
-- **Conventions de stage** : à faire signer ; l'**espace France Travail** (lien unique, sans compte) montre programme, stagiaires, conventions et permet la **signature groupée**.`,
+- **Conventions de stage** : une par stagiaire et par **période de stage**, créées toutes seules (période ajoutée à la main ou par Digiforma, stagiaire ajouté ensuite) ; s'il en manque, le parcours les crée à l'ouverture (bouton **« Créer les conventions »** sinon). À faire signer ; l'**espace France Travail** (lien unique, sans compte) montre programme, stagiaires, conventions et permet la **signature groupée**.`,
   },
   {
     id: 'bu-intra-trainees',

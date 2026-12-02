@@ -10,6 +10,7 @@ import { buildFullName, duplicateMessage, isDuplicateError } from '@/lib/trainee
 import { validSignature } from '@/lib/emargement';
 import { COMPANY_FIELDS, newToken } from '@/lib/poec';
 import { sessionStarted } from '@/lib/session-lock';
+import { ensureConventions } from '@/lib/poec-conventions';
 
 export type ActionResult = { ok: true; id?: string } | { ok: false; error: string };
 
@@ -141,31 +142,6 @@ async function enrollGroup(supabase: Awaited<ReturnType<typeof createClient>>, p
   for (const sid of sids) revalidatePath(`/sessions/${sid}`);
 }
 
-/** Crée les conventions manquantes (une par stagiaire et par période de stage). */
-async function ensureConventions(supabase: Awaited<ReturnType<typeof createClient>>, programId: string) {
-  const [{ data: program }, { data: periods }, { data: members }, { data: existing }] = await Promise.all([
-    supabase.from('poec_programs').select('pedagogical_tutor').eq('id', programId).maybeSingle(),
-    supabase.from('poec_periods').select('id').eq('program_id', programId),
-    supabase.from('poec_trainees').select('trainee_id, address').eq('program_id', programId),
-    supabase.from('poec_conventions').select('period_id, trainee_id').eq('program_id', programId),
-  ]);
-  const have = new Set(((existing as any[]) || []).map((e) => `${e.period_id}|${e.trainee_id}`));
-  const rows = ((periods as any[]) || []).flatMap((p) =>
-    ((members as any[]) || [])
-      .filter((m) => !have.has(`${p.id}|${m.trainee_id}`))
-      .map((m) => ({
-        program_id: programId,
-        period_id: p.id,
-        trainee_id: m.trainee_id,
-        trainee_address: m.address || null,
-        pedagogical_tutor: (program as any)?.pedagogical_tutor || null,
-        company_token: newToken(),
-        trainee_token: newToken(),
-      }))
-  );
-  if (rows.length) await supabase.from('poec_conventions').insert(rows);
-}
-
 export async function addProgramTrainees(programId: string, traineeIds: string[]): Promise<ActionResult> {
   if (!(await requireManager())) return FORBIDDEN;
   const ids = [...new Set(traineeIds.filter(Boolean))].slice(0, 200);
@@ -176,7 +152,7 @@ export async function addProgramTrainees(programId: string, traineeIds: string[]
     .upsert(ids.map((trainee_id) => ({ program_id: programId, trainee_id })), { onConflict: 'program_id,trainee_id', ignoreDuplicates: true });
   if (error) return dbError(error);
   await enrollGroup(supabase, programId, ids);
-  await ensureConventions(supabase, programId);
+  await ensureConventions(supabase as any, programId);
   refresh(programId);
   return { ok: true };
 }
@@ -300,8 +276,9 @@ export async function addPeriod(programId: string, fd: FormData): Promise<Action
   const supabase = await createClient();
   const { error } = await supabase.from('poec_periods').insert({ ...parsed.value, program_id: programId });
   if (error) return dbError(error);
-  await ensureConventions(supabase, programId);
+  const c = await ensureConventions(supabase as any, programId);
   refresh(programId);
+  if (c.error) return { ok: false, error: `Période ajoutée, mais conventions non créées : ${c.error}` };
   return { ok: true };
 }
 
@@ -434,4 +411,14 @@ export async function searchTrainees(q: string): Promise<{ id: string; full_name
     if (data.length < 1000) break;
   }
   return rankTrainees(all, term, 20).map((t) => ({ id: t.id, full_name: t.full_name, company: t.company }));
+}
+
+/** Conventions manquantes (périodes ajoutées par Digiforma, stagiaires ajoutés ensuite…) : créées. */
+export async function createMissingConventions(programId: string): Promise<ActionResult & { created?: number }> {
+  if (!(await requireManager())) return FORBIDDEN;
+  const supabase = await createClient();
+  const r = await ensureConventions(supabase as any, programId);
+  if (r.error) return { ok: false, error: `Conventions non créées : ${r.error}` };
+  if (r.created) refresh(programId);
+  return { ok: true, created: r.created };
 }

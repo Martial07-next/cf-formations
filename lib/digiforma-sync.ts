@@ -8,6 +8,7 @@ import { withoutSessionOnly } from '@/lib/template-edit';
 import { People, isPlaceholder } from '@/lib/digiforma-people';
 import { parisNowKey } from '@/lib/paris-time';
 import { refreshDigiformaProgress } from '@/lib/digiforma-progress';
+import { ensureConventions } from '@/lib/poec-conventions';
 
 export type SyncResult =
   | { ok: true; created: number; traineesLinked: number; skipped: number; past: number; log: string; remaining: number; changed: number }
@@ -471,6 +472,8 @@ export async function runDigiformaSync(supabase: SupabaseClient, budgetMs = 40_0
           stagePeriods++;
         }
       }
+      // Périodes de stage ajoutées : une convention par stagiaire du parcours.
+      if (stagePeriods) await ensureConventions(supabase, programId);
     }
     // Parcours créé depuis Digiforma : ses modules à venir sont créés tout seuls (salle et formateur à choisir).
     if (autoProgram && programId && !geiqSkipped) {
