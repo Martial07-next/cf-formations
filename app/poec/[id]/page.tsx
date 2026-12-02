@@ -173,6 +173,7 @@ export default async function PoecProgramPage({
             members={members}
             conventions={conventions}
             director={director}
+            cachet={(s.cachet_image as string) || null}
             legal={legal}
             signerName={profile?.full_name || ''}
           />

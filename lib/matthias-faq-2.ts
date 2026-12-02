@@ -513,11 +513,11 @@ La plateforme évite déjà les doublons (même e-mail, même nom sans accents, 
   {
     id: 'bu-poec',
     q: 'Créer un parcours POEC et les conventions France Travail',
-    keys: ['creer parcours', 'poec convention', 'convention', 'france travail', 'conventions de stage', 'signature groupee', 'parcours personnalise', 'stage poec'],
+    keys: ['creer parcours', 'poec convention', 'convention', 'france travail', 'conventions de stage', 'signature groupee', 'parcours personnalise', 'stage poec', 'tampon convention', 'cachet convention', 'apercu convention', 'signature scannee'],
     bureau: true,
     a: `**Tableau de bord > Parcours POEC et personnalisés** : crée le parcours (dates, stagiaires du groupe, formations, périodes de stage).
 - Les sessions du parcours portent son badge sur le planning ; les stages apparaissent en évènements.
-- **Conventions de stage** : une par stagiaire et par **période de stage**, créées toutes seules (période ajoutée à la main ou par Digiforma, stagiaire ajouté ensuite) ; s'il en manque, le parcours les crée à l'ouverture (bouton **« Créer les conventions »** sinon). À faire signer ; l'**espace France Travail** (lien unique, sans compte) montre programme, stagiaires, conventions et permet la **signature groupée**.`,
+- **Conventions de stage** : une par stagiaire et par **période de stage**, créées toutes seules (période ajoutée à la main ou par Digiforma, stagiaire ajouté ensuite) ; s'il en manque, le parcours les crée à l'ouverture (bouton **« Créer les conventions »** sinon). **« Voir »** ouvre la convention en **aperçu** (bouton « Télécharger » dedans). Signature **à l'écran** ou **image importée** (signature scannée, JPEG/PNG), et **tampon** facultatif importé en image : pour l'entreprise sur son lien, et pour CF Réseaux (le cachet des Paramètres est proposé d'office). L'**espace France Travail** (lien unique, sans compte) montre programme, stagiaires, conventions et permet la **signature groupée**.`,
   },
   {
     id: 'bu-intra-trainees',

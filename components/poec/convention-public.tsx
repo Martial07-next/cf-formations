@@ -1,10 +1,11 @@
 'use client';
 
-import { useRef, useState, useTransition } from 'react';
+import { useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { CheckCircle2, Circle, Download, Save, PenLine } from 'lucide-react';
+import { CheckCircle2, Circle, Download, Eye, Save, PenLine, X } from 'lucide-react';
 import { saveCompanyInfo, signAsCompany, signAsTrainee } from '@/app/convention/actions';
-import { SignaturePad, type SignaturePadHandle } from '@/components/signature-pad';
+import { SignWithStamp, type SignStampHandle } from '@/components/sign-with-stamp';
+import { PdfPages } from '@/components/pdf-pages';
 import { COMPANY_FIELDS, frShort, missingCompany, signatureSteps, type Convention, type PoecPeriod } from '@/lib/poec';
 import type { Legal } from '@/lib/pdf-brand';
 import type { Director, Party } from '@/lib/poec-public';
@@ -18,8 +19,11 @@ export type ConventionPdfData = {
   legal: Legal | null;
 };
 
-/** Téléchargement du PDF de la convention (généré dans le navigateur). */
-export function ConventionPdfButton({ items, fileName, label = 'Télécharger la convention (PDF)', className = '' }: {
+/**
+ * Convention en aperçu (fenêtre avec le PDF, généré dans le navigateur) ;
+ * « Télécharger » dans l'aperçu pour la garder.
+ */
+export function ConventionPdfButton({ items, fileName, label = 'Voir la convention', className = '' }: {
   items: ConventionPdfData[];
   fileName: string;
   label?: string;
@@ -27,6 +31,16 @@ export function ConventionPdfButton({ items, fileName, label = 'Télécharger la
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [view, setView] = useState<{ url: string; bytes: Uint8Array } | null>(null);
+  useEffect(() => () => {
+    if (view) URL.revokeObjectURL(view.url);
+  }, [view]);
+  useEffect(() => {
+    if (!view) return;
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && setView(null);
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [view]);
   return (
     <>
       <button
@@ -37,7 +51,7 @@ export function ConventionPdfButton({ items, fileName, label = 'Télécharger la
           setBusy(true);
           setError(null);
           try {
-            const [{ buildConventionsPdf }, { downloadPdf }] = await Promise.all([import('@/lib/pdf-convention'), import('@/lib/pdf-dossier')]);
+            const { buildConventionsPdf } = await import('@/lib/pdf-convention');
             const bytes = await buildConventionsPdf(
               items.map((i) => ({
                 convention: i.convention,
@@ -49,7 +63,7 @@ export function ConventionPdfButton({ items, fileName, label = 'Télécharger la
                 legal: i.legal,
               }))
             );
-            downloadPdf(bytes, fileName);
+            setView({ url: URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/pdf' })), bytes });
           } catch (e) {
             setError(e instanceof Error ? e.message : 'PDF impossible à générer.');
           } finally {
@@ -57,9 +71,33 @@ export function ConventionPdfButton({ items, fileName, label = 'Télécharger la
           }
         }}
       >
-        <Download size={15} aria-hidden /> {busy ? 'Préparation…' : label}
+        <Eye size={15} aria-hidden /> {busy ? 'Préparation…' : label}
       </button>
       {error && <span className="field-error">{error}</span>}
+      {view && (
+        <div className="pdf-view" role="dialog" aria-modal="true" aria-label={fileName} onClick={() => setView(null)}>
+          <div className="pdf-view-box" onClick={(e) => e.stopPropagation()}>
+            <div className="pdf-view-head">
+              <strong>{fileName.replace(/\.pdf$/i, '')}</strong>
+              <span className="spacer" />
+              <button
+                type="button"
+                className="small"
+                onClick={async () => {
+                  const { downloadPdf } = await import('@/lib/pdf-dossier');
+                  downloadPdf(view.bytes, fileName);
+                }}
+              >
+                <Download size={14} aria-hidden /> Télécharger
+              </button>
+              <button type="button" className="icon ghost" aria-label="Fermer" onClick={() => setView(null)}>
+                <X size={18} />
+              </button>
+            </div>
+            <PdfPages bytes={view.bytes} />
+          </div>
+        </div>
+      )}
     </>
   );
 }
@@ -91,7 +129,7 @@ export function ConventionPublic({ token, party, data }: { token: string; party:
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
-  const pad = useRef<SignaturePadHandle>(null);
+  const pad = useRef<SignStampHandle>(null);
 
   const signed = party === 'company' ? Boolean(c.company_signed_at) : Boolean(c.trainee_signed_at);
   const preview: Convention = party === 'company' ? ({ ...c, ...values } as Convention) : { ...c, trainee_address: address };
@@ -114,13 +152,14 @@ export function ConventionPublic({ token, party, data }: { token: string; party:
   }
 
   const submit = () => {
-    const sig = pad.current?.toDataURL();
-    if (!sig) return setError('Signez dans le cadre avant de valider.');
+    const got = pad.current?.get();
+    const sig = got?.signature;
+    if (!sig) return setError('Signez dans le cadre (ou importez votre signature) avant de valider.');
     setError(null);
     startTransition(async () => {
       const res =
         party === 'company'
-          ? await signAsCompany(token, values, { signer, role, city, signature: sig })
+          ? await signAsCompany(token, values, { signer, role, city, signature: sig, stamp: got?.stamp || null })
           : await signAsTrainee(token, { address, city, signature: sig });
       if (!res.ok) setError(res.error);
       else router.refresh();
@@ -199,7 +238,7 @@ export function ConventionPublic({ token, party, data }: { token: string; party:
       <section className="poec-read">
         <h2 className="sub-heading">Relire la convention</h2>
         <p className="hint">La convention complète (10 articles : période, encadrement, statut, assurance, confidentialité…) est à relire avant de signer.</p>
-        <ConventionPdfButton items={[{ ...data, convention: preview }]} fileName={`Convention de stage - ${data.traineeName}.pdf`} label="Lire la convention (PDF)" />
+        <ConventionPdfButton items={[{ ...data, convention: preview }]} fileName={`Convention de stage - ${data.traineeName}.pdf`} label="Lire la convention" />
       </section>
 
       <section>
@@ -214,7 +253,7 @@ export function ConventionPublic({ token, party, data }: { token: string; party:
           <label>Fait à *<input value={city} onChange={(e) => setCity(e.target.value)} placeholder="Ville" /></label>
           <label>Le<input value={new Date().toLocaleDateString('fr-FR')} disabled /></label>
         </div>
-        <SignaturePad ref={pad} height={190} onChange={setEmpty} />
+        <SignWithStamp ref={pad} height={190} onReady={(ok) => setEmpty(!ok)} withStamp={party === 'company'} />
         {missing.length > 0 && <p className="field-error">À compléter avant de signer : {missing.join(', ')}.</p>}
         <div className="sign-actions">
           <button type="button" className="primary" disabled={isPending || empty || missing.length > 0 || !city.trim()} onClick={submit}>

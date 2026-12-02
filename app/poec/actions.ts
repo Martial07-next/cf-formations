@@ -11,6 +11,7 @@ import { validSignature } from '@/lib/emargement';
 import { COMPANY_FIELDS, newToken } from '@/lib/poec';
 import { sessionStarted } from '@/lib/session-lock';
 import { ensureConventions } from '@/lib/poec-conventions';
+import { validStamp } from '@/lib/image-png';
 
 export type ActionResult = { ok: true; id?: string } | { ok: false; error: string };
 
@@ -339,17 +340,17 @@ export async function saveConvention(programId: string, id: string, fd: FormData
 }
 
 /** Signature CF Réseaux, sur une ou plusieurs conventions d'un coup. */
-export async function signAsCf(programId: string, ids: string[], signer: string, signature: string): Promise<ActionResult> {
+export async function signAsCf(programId: string, ids: string[], signer: string, signature: string, stamp?: string | null): Promise<ActionResult> {
   if (!(await requireManager())) return FORBIDDEN;
-  if (!validSignature(signature)) return { ok: false, error: 'Signature manquante.' };
+  // Signature dessinée, ou image importée (signature scannée).
+  if (!validSignature(signature) && !validStamp(signature)) return { ok: false, error: 'Signature manquante.' };
   if (!ids.length) return { ok: false, error: 'Aucune convention à signer.' };
   const supabase = await createClient();
-  const { error } = await supabase
-    .from('poec_conventions')
-    .update({ cf_signature: signature, cf_signer: signer.trim().slice(0, 120) || null, cf_signed_at: new Date().toISOString() })
-    .eq('program_id', programId)
-    .in('id', ids)
-    .is('cf_signed_at', null);
+  const base = { cf_signature: signature, cf_signer: signer.trim().slice(0, 120) || null, cf_signed_at: new Date().toISOString() };
+  const upd = (v: Record<string, unknown>) => supabase.from('poec_conventions').update(v).eq('program_id', programId).in('id', ids).is('cf_signed_at', null);
+  // Cachet CF Réseaux (migration 83) : sans la migration, signé sans le cachet.
+  let { error } = await upd(validStamp(stamp) ? { ...base, cf_stamp: stamp } : base);
+  if (error && /cf_stamp|schema cache/i.test(error.message)) ({ error } = await upd(base));
   if (error) return dbError(error);
   refresh(programId);
   return { ok: true };

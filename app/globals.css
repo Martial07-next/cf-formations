@@ -2990,3 +2990,26 @@ tr.trace-old td{opacity:.6}
 @media (max-width:760px){.aipr-list li{grid-template-columns:1fr}.aipr-name{grid-column:auto}.aipr-result{width:100%}.aipr-result button{flex:1;justify-content:center}.aipr-list li > .small{justify-self:end}}
 .aipr-modal{padding:18px 22px 22px;overflow:auto;max-height:100%}.aipr-modal .aipr-head .icon{margin-left:4px}
 .conv-missing{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}
+/* Aperçu d'un PDF (conventions) */
+.pdf-view{position:fixed;inset:0;z-index:1000;background:rgba(10,20,14,.7);display:flex;align-items:center;justify-content:center;padding:18px}
+.pdf-view-box{background:var(--surface);border-radius:16px;width:min(980px,100%);height:min(92vh,1200px);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.35)}
+.pdf-view-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)}
+.pdf-view-head strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pdf-view-head .spacer{flex:1}
+.pdf-view-frame{flex:1;width:100%;border:0;background:#525659}
+@media (max-width:640px){.pdf-view{padding:0}.pdf-view-box{height:100%;border-radius:0}}
+/* Signature : à l'écran ou image importée, et tampon */
+.sign-stamp{display:grid;gap:10px}
+.sign-mode{display:inline-flex;gap:4px;background:var(--surface-2);border-radius:999px;padding:3px;justify-self:start;flex-wrap:wrap}
+.sign-mode button{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;font-size:13px;font-weight:700;color:var(--muted)}
+.sign-mode button.on{background:var(--surface);color:var(--ink);box-shadow:var(--shadow-sm)}
+.sign-drop{display:flex;align-items:center;justify-content:center;min-height:150px;border:2px dashed var(--line-strong);border-radius:12px;background:#fff;cursor:pointer;position:relative;color:var(--muted);text-align:center;padding:10px}
+.sign-drop span{display:inline-flex;align-items:center;gap:8px;font-weight:700}
+.sign-drop img{max-height:150px;max-width:100%}
+.sign-drop input,.stamp-pick input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.stamp-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2)}
+.stamp-label{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:13px}
+.stamp-preview{display:inline-flex;align-items:center;gap:6px}
+.stamp-preview img{height:54px;max-width:120px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:6px;padding:2px}
+.stamp-pick{position:relative;margin-left:auto}
+.pdf-pages{flex:1;overflow:auto;background:#525659;padding:12px;display:flex;flex-direction:column;align-items:center;gap:12px}.pdf-page{width:100%;max-width:900px;height:auto;background:#fff;box-shadow:0 4px 18px rgba(0,0,0,.35)}.pdf-pages-wait{color:#e8ecea;margin:auto}

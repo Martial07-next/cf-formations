@@ -14,6 +14,7 @@ import {
 import { createSession } from '@/app/sessions/actions';
 import { SessionForm, type FormRoom, type FormTrainer, type FormTemplate } from '@/components/session-form';
 import { SignaturePad, type SignaturePadHandle } from '@/components/signature-pad';
+import { SignWithStamp, type SignStampHandle } from '@/components/sign-with-stamp';
 import { ConventionPdfButton, SignatureSteps, type ConventionPdfData } from '@/components/poec/convention-public';
 import { ProgramForm } from '@/components/poec/program-form';
 import {
@@ -476,7 +477,10 @@ export function ConventionsPanel({
   director,
   legal,
   signerName,
+  cachet = null,
 }: {
+  /** Cachet de CF Réseaux (Paramètres) : proposé d'office à la signature. */
+  cachet?: string | null;
   program: PoecProgram;
   periods: PoecPeriod[];
   members: ProgramMember[];
@@ -490,6 +494,7 @@ export function ConventionsPanel({
   const [signer, setSigner] = useState(director.name.replace(/^(Madame|Monsieur)\s+/i, ''));
   const [empty, setEmpty] = useState(true);
   const pad = useRef<SignaturePadHandle>(null);
+  const cfPad = useRef<SignStampHandle>(null);
   const { error, setError, isPending, run } = useAction();
 
   const member = (id: string) => members.find((m) => m.trainee_id === id);
@@ -541,7 +546,7 @@ export function ConventionsPanel({
             <PenLine size={15} aria-hidden /> Signer pour CF Réseaux ({toSign.length})
           </button>
         )}
-        <ConventionPdfButton items={conventions.map(pdf)} fileName={`Conventions POEC - ${program.title}.pdf`} label="Toutes les conventions (PDF)" />
+        <ConventionPdfButton items={conventions.map(pdf)} fileName={`Conventions POEC - ${program.title}.pdf`} label="Voir toutes les conventions" />
       </div>
 
       {periods.map((p) => {
@@ -588,7 +593,7 @@ export function ConventionsPanel({
                         </td>
                         <td className="row-actions">
                           <button type="button" className="small icon ghost" aria-label="Compléter la convention" title="Compléter / corriger" onClick={() => { setError(null); setEditing(c); }}><Pencil size={14} /></button>
-                          <ConventionPdfButton items={[pdf(c)]} fileName={`Convention de stage - ${name(c.trainee_id)}.pdf`} label="PDF" className="small" />
+                          <ConventionPdfButton items={[pdf(c)]} fileName={`Convention de stage - ${name(c.trainee_id)}.pdf`} label="Voir" className="small" />
                           {!c.cf_signed_at && (
                             <button type="button" className="small icon ghost" aria-label="Signer pour CF Réseaux" title="Signer pour CF Réseaux" onClick={() => { setError(null); setSigning([c.id]); }}><PenLine size={14} /></button>
                           )}
@@ -678,16 +683,17 @@ export function ConventionsPanel({
           Signataire
           <input value={signer} onChange={(e) => setSigner(e.target.value)} placeholder={signerName} />
         </label>
-        <SignaturePad ref={pad} height={170} onChange={setEmpty} />
+        <SignWithStamp ref={cfPad} height={170} onReady={(ok) => setEmpty(!ok)} stampLabel="Cachet CF Réseaux" defaultStamp={cachet} />
         <div className="sign-actions">
           <button
             type="button"
             className="primary"
             disabled={isPending || empty}
             onClick={() => {
-              const sig = pad.current?.toDataURL();
-              if (!sig || !signing) return setError('Signe dans le cadre.');
-              run(() => signAsCf(program.id, signing, signer, sig), () => setSigning(null));
+              const got = cfPad.current?.get();
+              const sig = got?.signature;
+              if (!sig || !signing) return setError('Signe dans le cadre (ou importe ta signature).');
+              run(() => signAsCf(program.id, signing, signer, sig, got?.stamp || null), () => setSigning(null));
             }}
           >
             Signer {signing && signing.length > 1 ? `les ${signing.length} conventions` : 'la convention'}

@@ -25,6 +25,9 @@ export const isCustomProgram = (p: { kind?: string | null } | null | undefined) 
 export type PoecPeriod = { id: string; program_id: string; label: string; start_date: string; end_date: string };
 
 export type Convention = {
+  /** Tampons importés en image (migration 83). */
+  company_stamp?: string | null;
+  cf_stamp?: string | null;
   id: string;
   program_id: string;
   period_id: string;
@@ -71,7 +74,9 @@ export const COMPANY_FIELDS = [
 
 export type CompanyField = (typeof COMPANY_FIELDS)[number]['key'];
 
-export const CONVENTION_SELECT =
+/** Toutes les colonnes : tampons (migration 83) compris s'ils existent. */
+export const CONVENTION_SELECT = '*';
+export const CONVENTION_SELECT_OLD =
   'id, program_id, period_id, trainee_id, company_name, company_address, company_rep, company_rep_role, company_email, company_tutor, company_tutor_contact, missions, trainee_address, pedagogical_tutor, company_token, trainee_token, cf_signature, cf_signer, cf_signed_at, company_signature, company_signer, company_signer_role, company_city, company_signed_at, trainee_signature, trainee_city, trainee_signed_at, ft_signature, ft_signer, ft_signed_at';
 
 /** Informations de l'entreprise manquantes avant sa signature. */

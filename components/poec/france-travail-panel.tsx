@@ -82,7 +82,7 @@ export function FranceTravailPanel({
                         <td><strong>{name(c.trainee_id)}</strong></td>
                         <td>{c.company_name || <span className="hint">À compléter</span>}</td>
                         <td><span className={`poec-status ${st}`}>{CONVENTION_STATUS_LABEL[st]}</span></td>
-                        <td><ConventionPdfButton items={[pdf(c)]} fileName={`Convention - ${name(c.trainee_id)}.pdf`} label="PDF" className="small" /></td>
+                        <td><ConventionPdfButton items={[pdf(c)]} fileName={`Convention - ${name(c.trainee_id)}.pdf`} label="Voir" className="small" /></td>
                       </tr>
                     );
                   })}

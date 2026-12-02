@@ -114,7 +114,8 @@ function newPage(doc: PDFDocument) {
 async function embedSig(doc: PDFDocument, data: string | null): Promise<PDFImage | null> {
   if (!data) return null;
   try {
-    return await doc.embedPng(data);
+    // Signature dessinée (PNG) ou image importée : PNG ou JPEG.
+    return /^data:image\/jpe?g/i.test(data) ? await doc.embedJpg(data) : await doc.embedPng(data);
   } catch {
     return null;
   }
@@ -243,8 +244,8 @@ async function drawConvention(doc: PDFDocument, b: Brand, input: ConventionInput
   p3.drawText('Signatures', { x: X, y: 748.8, size: 15, font: b.title, color: C.night });
   para(p3, b.regular, 'Convention établie en quatre exemplaires originaux : CF Réseaux, entreprise d’accueil, stagiaire, France Travail.', X, 732.6, R - X, 9.5, 12.1);
 
-  const [cfSig, coSig, trSig, ftSig] = await Promise.all([
-    embedSig(doc, c.cf_signature), embedSig(doc, c.company_signature), embedSig(doc, c.trainee_signature), embedSig(doc, c.ft_signature),
+  const [cfSig, coSig, trSig, ftSig, cfStamp, coStamp] = await Promise.all([
+    embedSig(doc, c.cf_signature), embedSig(doc, c.company_signature), embedSig(doc, c.trainee_signature), embedSig(doc, c.ft_signature), embedSig(doc, c.cf_stamp || null), embedSig(doc, c.company_stamp || null),
   ]);
   const boxW = 243;
   const boxes = [
@@ -268,7 +269,9 @@ async function drawConvention(doc: PDFDocument, b: Brand, input: ConventionInput
   p3.drawText(clean(b.regular, input.director.title.replace(/ de CF Réseaux$/i, '')), { x: bx.x + 13.5, y: 651.5, size: 9.5, font: b.regular, color: C.muted });
   field(p3, b, `Fait à ${input.legal?.city || 'Cuincy'}, le`, dateOf(c.cf_signed_at), bx.x + 13.5, 634.8, right(bx));
   p3.drawText('Signature :', { x: bx.x + 13.5, y: 613.7, size: 9.5, font: b.bold, color: C.night });
-  drawSig(p3, cfSig, bx.x + 18, 605, boxW - 36, 120);
+  // Avec un cachet : signature à gauche, cachet à droite.
+  drawSig(p3, cfSig, bx.x + 18, 605, cfStamp ? boxW / 2 - 24 : boxW - 36, 120);
+  drawSig(p3, cfStamp, bx.x + boxW / 2 + 4, 610, boxW / 2 - 18, 110);
   // Entreprise
   bx = boxes[1];
   y = field(p3, b, 'Nom', c.company_signer || c.company_rep, bx.x + 13.5, 664.7, right(bx));
@@ -276,7 +279,8 @@ async function drawConvention(doc: PDFDocument, b: Brand, input: ConventionInput
   y = field(p3, b, 'Fait à', c.company_signed_at ? c.company_city : '', bx.x + 13.5, y, right(bx));
   y = field(p3, b, 'Le', dateOf(c.company_signed_at), bx.x + 13.5, y, right(bx));
   p3.drawText('Signature :', { x: bx.x + 13.5, y: y - 1.5, size: 9.5, font: b.bold, color: C.night });
-  drawSig(p3, coSig, bx.x + 18, y - 10, boxW - 36, 120);
+  drawSig(p3, coSig, bx.x + 18, y - 10, coStamp ? boxW / 2 - 24 : boxW - 36, 120);
+  drawSig(p3, coStamp, bx.x + boxW / 2 + 4, y - 5, boxW / 2 - 18, 110);
   // Stagiaire
   bx = boxes[2];
   y = field(p3, b, 'Nom', input.traineeName, bx.x + 13.5, 350.7, right(bx));

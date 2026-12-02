@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { validSignature } from '@/lib/emargement';
+import { validStamp } from '@/lib/image-png';
 import { COMPANY_FIELDS, CONVENTION_SELECT, missingCompany, validToken, type Convention } from '@/lib/poec';
 
 export type PublicResult = { ok: true } | { ok: false; error: string };
@@ -43,7 +44,7 @@ export async function saveCompanyInfo(token: string, values: Record<string, stri
 export async function signAsCompany(
   token: string,
   values: Record<string, string>,
-  sign: { signer: string; role: string; city: string; signature: string }
+  sign: { signer: string; role: string; city: string; signature: string; stamp?: string | null }
 ): Promise<PublicResult> {
   const saved = await saveCompanyInfo(token, values);
   if (!saved.ok) return saved;
@@ -52,18 +53,19 @@ export async function signAsCompany(
   const missing = missingCompany(found.c);
   if (missing.length) return { ok: false, error: `À compléter avant de signer : ${missing.join(', ')}.` };
   if (!clip(sign.signer, 120) || !clip(sign.city, 120)) return { ok: false, error: 'Indique le nom du signataire et la ville (« Fait à »).' };
-  if (!validSignature(sign.signature)) return { ok: false, error: 'Signe dans le cadre avant de valider.' };
-  const { error } = await found.admin
-    .from('poec_conventions')
-    .update({
-      company_signer: clip(sign.signer, 120),
-      company_signer_role: clip(sign.role, 120),
-      company_city: clip(sign.city, 120),
-      company_signature: sign.signature,
-      company_signed_at: new Date().toISOString(),
-    })
-    .eq('id', found.c.id)
-    .is('company_signed_at', null);
+  // Signature dessinée, ou image importée (signature scannée).
+  if (!validSignature(sign.signature) && !validStamp(sign.signature)) return { ok: false, error: 'Signe dans le cadre (ou importe la signature) avant de valider.' };
+  const base = {
+    company_signer: clip(sign.signer, 120),
+    company_signer_role: clip(sign.role, 120),
+    company_city: clip(sign.city, 120),
+    company_signature: sign.signature,
+    company_signed_at: new Date().toISOString(),
+  };
+  const upd = (v: Record<string, unknown>) => found.admin.from('poec_conventions').update(v).eq('id', found.c.id).is('company_signed_at', null);
+  // Tampon de l'entreprise (migration 83) : sans la migration, signé sans le tampon.
+  let { error } = await upd(validStamp(sign.stamp) ? { ...base, company_stamp: sign.stamp } : base);
+  if (error && /company_stamp|schema cache/i.test(error.message)) ({ error } = await upd(base));
   if (error) return { ok: false, error: 'Signature impossible, réessaie.' };
   refresh(found.c, token);
   return { ok: true };
@@ -76,7 +78,7 @@ export async function signAsTrainee(token: string, sign: { address: string; city
   const address = clip(sign.address, 400);
   if (!address) return { ok: false, error: 'Indique ton adresse.' };
   if (!clip(sign.city, 120)) return { ok: false, error: 'Indique la ville (« Fait à »).' };
-  if (!validSignature(sign.signature)) return { ok: false, error: 'Signe dans le cadre avant de valider.' };
+  if (!validSignature(sign.signature) && !validStamp(sign.signature)) return { ok: false, error: 'Signe dans le cadre avant de valider.' };
   const { error } = await found.admin
     .from('poec_conventions')
     .update({
@@ -108,7 +110,7 @@ export async function signAsTrainee(token: string, sign: { address: string; city
 export async function signAsFranceTravail(token: string, ids: string[], signer: string, signature: string): Promise<PublicResult> {
   if (!validToken(token)) return { ok: false, error: 'Lien invalide.' };
   if (!clip(signer, 160)) return { ok: false, error: 'Indique le nom du conseiller et l’agence.' };
-  if (!validSignature(signature)) return { ok: false, error: 'Signe dans le cadre avant de valider.' };
+  if (!validSignature(signature) && !validStamp(signature)) return { ok: false, error: 'Signe dans le cadre avant de valider.' };
   if (!ids.length) return { ok: false, error: 'Aucune convention sélectionnée.' };
   const admin = createAdminClient();
   const { data: program } = await admin.from('poec_programs').select('id').eq('ft_token', token).maybeSingle();
