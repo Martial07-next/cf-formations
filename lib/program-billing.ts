@@ -28,24 +28,53 @@ export async function endBilledPrograms(supabase: SupabaseClient, programIds?: s
 }
 
 /**
- * Sessions facturées avec leur parcours (en fin de parcours) : id de session →
- * parcours. `sessions` : lignes avec id et poec_id (sinon tout est relu).
+ * Sessions des parcours facturés à la fin, analysées :
+ *  · deferred : tous leurs stagiaires validés sont du groupe → rien à facturer
+ *    pour la session (facture par apprenant à la fin du parcours) ;
+ *  · grafted : des stagiaires « greffés » (hors groupe) y sont → la session
+ *    reste à facturer, pour eux seulement.
  */
-export async function deferredSessions(supabase: SupabaseClient, sessions?: { id: string; poec_id?: string | null }[]): Promise<Map<string, EndProgram>> {
+async function analyse(supabase: SupabaseClient, sessions?: { id: string; poec_id?: string | null }[]) {
+  const deferred = new Map<string, EndProgram>();
+  const grafted = new Map<string, { program: EndProgram; names: string[] }>();
   let rows = sessions;
   if (!rows) {
     const { data } = await supabase.from('sessions').select('id, poec_id').not('poec_id', 'is', null).limit(5000);
     rows = (data as any[]) || [];
   }
   const withProgram = rows.filter((s) => s.poec_id);
-  if (!withProgram.length) return new Map();
+  if (!withProgram.length) return { deferred, grafted };
   const progs = await endBilledPrograms(supabase, [...new Set(withProgram.map((s) => s.poec_id as string))]);
-  const out = new Map<string, EndProgram>();
-  for (const s of withProgram) {
-    const p = progs.get(s.poec_id as string);
-    if (p) out.set(s.id, p);
+  const mine = withProgram.filter((s) => progs.has(s.poec_id as string));
+  if (!mine.length) return { deferred, grafted };
+  const sids = mine.map((s) => s.id);
+  const pids = [...new Set(mine.map((s) => s.poec_id as string))];
+  const links: any[] = [];
+  for (let i = 0; i < sids.length; i += 150) {
+    const { data } = await supabase.from('session_trainees').select('session_id, trainee_id, status, trainees(full_name)').in('session_id', sids.slice(i, i + 150)).eq('status', 'validee');
+    links.push(...((data as any[]) || []));
   }
-  return out;
+  const { data: members } = await supabase.from('poec_trainees').select('program_id, trainee_id').in('program_id', pids);
+  const group = new Set(((members as any[]) || []).map((m) => `${m.program_id}|${m.trainee_id}`));
+  for (const s of mine) {
+    const p = progs.get(s.poec_id as string)!;
+    const extra = links.filter((l) => l.session_id === s.id && !group.has(`${s.poec_id}|${l.trainee_id}`));
+    if (extra.length) {
+      const one = (v: any) => (Array.isArray(v) ? v[0] : v);
+      grafted.set(s.id, { program: p, names: extra.map((l) => one(l.trainees)?.full_name || 'Stagiaire') });
+    } else deferred.set(s.id, p);
+  }
+  return { deferred, grafted };
+}
+
+/** Sessions sans rien à facturer elles-mêmes (tous leurs stagiaires sont facturés avec le parcours). */
+export async function deferredSessions(supabase: SupabaseClient, sessions?: { id: string; poec_id?: string | null }[]): Promise<Map<string, EndProgram>> {
+  return (await analyse(supabase, sessions)).deferred;
+}
+
+/** Sessions d'un parcours facturé à la fin avec des stagiaires greffés (hors groupe) : à facturer pour eux. */
+export async function graftedSessions(supabase: SupabaseClient, sessions?: { id: string; poec_id?: string | null }[]) {
+  return (await analyse(supabase, sessions)).grafted;
 }
 
 export type ProgramBilling = EndProgram & {

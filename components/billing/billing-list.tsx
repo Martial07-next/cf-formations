@@ -17,6 +17,8 @@ export type BillingRow = {
   state: BillingState;
   doneByName: string | null;
   invoices: Invoice[];
+  /** Parcours facturé à la fin : seuls ces stagiaires greffés (hors groupe) sont à facturer sur la session. */
+  graft?: { program: string; names: string[] } | null;
 };
 
 function daysSince(iso: string) {
@@ -83,6 +85,11 @@ export function BillingList({ rows, canBill, tab }: { rows: BillingRow[]; canBil
                     </td>
                     <td>
                       <span className="hint">{r.validated} stagiaire{r.validated > 1 ? 's' : ''}</span>
+                      {r.graft && (
+                        <p className="billing-graft">
+                          Parcours <b>{r.graft.program}</b> facturé à la fin : à facturer ici <b>seulement</b> {r.graft.names.length > 1 ? 'les stagiaires greffés' : 'le stagiaire greffé'} : {r.graft.names.join(', ')}
+                        </p>
+                      )}
                       <div className="billing-companies">
                         {r.companies.map((c) => <span key={c.company} className="autor-chip">{c.company} ×{c.count}</span>)}
                       </div>

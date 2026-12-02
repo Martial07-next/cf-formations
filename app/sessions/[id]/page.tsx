@@ -372,7 +372,15 @@ export default async function SessionDetailPage({
   const poecRow = poecRes.error ? (await supabase.from('sessions').select('poec_id, poec_programs(id, title)').eq('id', id).maybeSingle()).data : poecRes.data;
   const poec = one((poecRow as any)?.poec_programs) as { id: string; title: string; kind?: string | null } | null;
   // Parcours facturé à la fin (une facture par apprenant, migration 84) : pas de facturation de la session.
-  const endBilled = poec ? (await endBilledPrograms(supabase as any, [poec.id])).get(poec.id) || null : null;
+  // Stagiaires greffés (hors groupe) : la session reste à facturer, pour eux seulement.
+  const billingSplit = poec ? await (async () => {
+    const { deferredSessions, graftedSessions } = await import('@/lib/program-billing');
+    const row = [{ id, poec_id: poec.id }];
+    const [d, g] = await Promise.all([deferredSessions(supabase as any, row), graftedSessions(supabase as any, row)]);
+    return { deferred: d.get(id) || null, grafted: g.get(id) || null };
+  })() : { deferred: null, grafted: null };
+  const endBilled = billingSplit.deferred;
+  void endBilledPrograms;
   // Liens Digiforma : stagiaires concernés (groupe du parcours) et sessions qui partagent le même lien.
   const dfLinks = dfError ? [] : readDfLinks(dfRow as any);
   let dfGroup: string[] | null = null;
@@ -903,6 +911,12 @@ export default async function SessionDetailPage({
               {profile?.can_invoice && <Link href="/facturation?vue=parcours">Voir la facturation du parcours</Link>}
             </p>
           </section>
+        )}
+        {billing && (editable || profile?.can_invoice) && !endBilled && billingSplit.grafted && (
+          <p role="note" className="alert alert-warning billing-graft-note">
+            Parcours <Link href={`/poec/${billingSplit.grafted.program.id}`}>{billingSplit.grafted.program.title}</Link> facturé à la fin (une facture par apprenant du groupe) : sur cette session, facture <strong>seulement</strong>{' '}
+            {billingSplit.grafted.names.length > 1 ? 'les stagiaires greffés' : 'le stagiaire greffé'} : <strong>{billingSplit.grafted.names.join(', ')}</strong>.
+          </p>
         )}
         {billing && (editable || profile?.can_invoice) && !endBilled && (
           <SessionBilling

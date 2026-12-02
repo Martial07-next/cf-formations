@@ -4,7 +4,7 @@ import { createClient, getCurrentProfile } from '@/lib/supabase/server';
 import { BillingList, type BillingRow } from '@/components/billing/billing-list';
 import { INVOICE_SELECT, companiesSummary, type Invoice } from '@/lib/billing';
 import { formatSessionPeriod } from '@/lib/week';
-import { deferredSessions, loadProgramBilling } from '@/lib/program-billing';
+import { deferredSessions, graftedSessions, loadProgramBilling } from '@/lib/program-billing';
 import { ProgramBillingList } from '@/components/billing/program-billing';
 
 export const metadata = { title: 'Facturation · CF Réseaux' };
@@ -52,6 +52,7 @@ export default async function FacturationPage({ searchParams }: { searchParams: 
   // Sessions d'un parcours facturé à la fin (une facture par apprenant) : pas ici, voir « Parcours (fin) ».
   const deferred = await deferredSessions(supabase as any);
   const sessions = ((sessions0 as any[]) || []).filter((s) => !deferred.has(s.id));
+  const grafted = await graftedSessions(supabase as any, sessions as any[]);
   const programBilling = await loadProgramBilling(supabase as any, now.slice(0, 10));
   const programToBill = (programBilling?.programs || []).filter((p) => p.ended).reduce((n, p) => n + p.trainees.filter((t) => !t.done).length, 0);
 
@@ -79,6 +80,7 @@ export default async function FacturationPage({ searchParams }: { searchParams: 
       state: { done: s.billing_done, doneAt: s.billing_done_at, doneBy: s.billing_done_by, note: s.billing_note },
       doneByName: ((staff as any[]) || []).find((p) => p.id === s.billing_done_by)?.full_name || null,
       invoices: ((invoices as Invoice[]) || []).filter((i) => i.session_id === s.id),
+      graft: grafted.has(s.id) ? { program: grafted.get(s.id)!.program.title, names: grafted.get(s.id)!.names } : null,
     };
   });
 

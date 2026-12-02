@@ -132,10 +132,11 @@ Survole un lien pour voir à quoi il sert, ou tape **Ctrl K** puis un mot (ex. �
   {
     id: 'facture-parcours',
     q: 'Facturer un parcours GEIQ (une facture par apprenant à la fin)',
-    keys: ['facture geiq', 'facturer geiq', 'facturation parcours', 'facture par apprenant', 'facture a la fin du parcours', 'geiq a facturer', 'reste a facturer geiq', 'facturer a la fin'],
+    keys: ['facture geiq', 'facturer geiq', 'stagiaire greffe', 'greffe facturation', 'hors groupe facture', 'facturation parcours', 'facture par apprenant', 'facture a la fin du parcours', 'geiq a facturer', 'reste a facturer geiq', 'facturer a la fin'],
     a: `Un parcours **GEIQ** se facture **à la fin, une facture par apprenant** (réglage automatique, modifiable sur la fiche du parcours › **Facturation** pour tout autre parcours) :
 - ses sessions ne sont **plus « à facturer »** une par une (planning, tableau de bord, À faire, Facturation) ; la fiche de la session indique « Facturée avec le parcours » ;
-- quand le parcours est **terminé**, **Facturation › Parcours (fin)** liste ses apprenants : nom de la facture, entreprise, **« Facturé »** ; il apparaît aussi dans **À faire** tant qu'il reste des apprenants à facturer.`,
+- quand le parcours est **terminé**, **Facturation › Parcours (fin)** liste ses apprenants : nom de la facture, entreprise, **« Facturé »** ; il apparaît aussi dans **À faire** tant qu'il reste des apprenants à facturer.
+- **Stagiaires greffés** (ajoutés à une session sans être dans le groupe) : la session reste **à facturer pour eux seulement** (leurs noms sont rappelés sur la fiche et dans Facturation).`,
   },
   {
     id: 'aipr',
