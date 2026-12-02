@@ -1,3 +1,4 @@
+import { endBilledPrograms } from '@/lib/program-billing';
 import { type AiprInfo } from '@/components/dossier/aipr-editor';
 import { isAipr, type AiprData } from '@/lib/aipr';
 import { Suspense } from 'react';
@@ -370,6 +371,8 @@ export default async function SessionDetailPage({
   // Sans la migration 43 (type de parcours) : titre seul.
   const poecRow = poecRes.error ? (await supabase.from('sessions').select('poec_id, poec_programs(id, title)').eq('id', id).maybeSingle()).data : poecRes.data;
   const poec = one((poecRow as any)?.poec_programs) as { id: string; title: string; kind?: string | null } | null;
+  // Parcours facturé à la fin (une facture par apprenant, migration 84) : pas de facturation de la session.
+  const endBilled = poec ? (await endBilledPrograms(supabase as any, [poec.id])).get(poec.id) || null : null;
   // Liens Digiforma : stagiaires concernés (groupe du parcours) et sessions qui partagent le même lien.
   const dfLinks = dfError ? [] : readDfLinks(dfRow as any);
   let dfGroup: string[] | null = null;
@@ -892,7 +895,16 @@ export default async function SessionDetailPage({
           intraCompany={room?.status === 'exterieur' ? room.name : null}
         />
 
-        {billing && (editable || profile?.can_invoice) && (
+        {billing && (editable || profile?.can_invoice) && endBilled && (
+          <section className="panel" id="facturation">
+            <h2>Facturation</h2>
+            <p className="alert alert-success" style={{ margin: 0 }}>
+              Facturée avec le parcours <Link href={`/poec/${endBilled.id}`}>{endBilled.title}</Link> : <strong>une facture par apprenant à la fin du parcours</strong> ({endBilled.end_date.split('-').reverse().join('/')}). Rien à facturer pour cette session.{' '}
+              {profile?.can_invoice && <Link href="/facturation?vue=parcours">Voir la facturation du parcours</Link>}
+            </p>
+          </section>
+        )}
+        {billing && (editable || profile?.can_invoice) && !endBilled && (
           <SessionBilling
             sessionId={session.id}
             state={billing}

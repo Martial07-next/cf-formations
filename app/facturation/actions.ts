@@ -77,3 +77,45 @@ export async function setBillingAccess(userId: string, enabled: boolean): Promis
   revalidatePath('/administration');
   return { ok: true };
 }
+
+const MIGRATION_84 = 'Exécute d’abord la migration 84 (supabase/migration_phase84.sql) dans Supabase.';
+
+/** Parcours facturé en fin de parcours : facture d'un apprenant (nom, entreprise, faite ou non). */
+export async function setProgramInvoice(
+  programId: string,
+  traineeId: string,
+  input: { label?: string | null; company?: string | null; done?: boolean }
+): Promise<Result> {
+  const me = await requireBilling();
+  if (!me) return { ok: false, error: ONLY_BILLING };
+  const supabase = await createClient();
+  const { data: cur } = await supabase.from('program_invoices').select('*').eq('program_id', programId).eq('trainee_id', traineeId).maybeSingle();
+  const label = input.label !== undefined ? String(input.label || '').trim().slice(0, 120) || null : (cur as any)?.label ?? null;
+  const company = input.company !== undefined ? String(input.company || '').trim().slice(0, 160) || null : (cur as any)?.company ?? null;
+  const done = input.done !== undefined ? input.done : Boolean((cur as any)?.done);
+  if (done && !label) return { ok: false, error: 'Indique d’abord le nom de la facture.' };
+  const now = new Date().toISOString();
+  const { error } = await supabase.from('program_invoices').upsert(
+    { program_id: programId, trainee_id: traineeId, label, company, done, done_at: done ? (cur as any)?.done_at || now : null, done_by: done ? me.id : null, updated_at: now },
+    { onConflict: 'program_id,trainee_id' }
+  );
+  if (error) return { ok: false, error: /program_invoices|schema cache|does not exist/i.test(error.message) ? MIGRATION_84 : error.message };
+  revalidatePath('/facturation');
+  revalidatePath(`/poec/${programId}`);
+  revalidatePath('/');
+  return { ok: true };
+}
+
+/** Parcours : facturation par session, ou une facture par apprenant à la fin (bureau, administrateur, Facturation). */
+export async function setProgramBillingMode(programId: string, mode: 'session' | 'fin_apprenant'): Promise<Result> {
+  const p = await getCurrentProfile();
+  if (!p || (!p.can_invoice && !['admin', 'bureau'].includes(p.role))) return FORBIDDEN;
+  if (mode !== 'session' && mode !== 'fin_apprenant') return { ok: false, error: 'Mode inconnu.' };
+  const supabase = await createClient();
+  const { error } = await supabase.from('poec_programs').update({ billing_mode: mode }).eq('id', programId);
+  if (error) return { ok: false, error: /billing_mode|schema cache/i.test(error.message) ? MIGRATION_84 : error.message };
+  revalidatePath(`/poec/${programId}`);
+  revalidatePath('/facturation');
+  revalidatePath('/');
+  return { ok: true };
+}

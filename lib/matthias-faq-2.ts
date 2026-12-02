@@ -130,6 +130,14 @@ Survole un lien pour voir à quoi il sert, ou tape **Ctrl K** puis un mot (ex. �
 **Clôturer** ouvre l'écran de clôture en haut de la fiche : les 4 points à régler avec leur bouton, et **« Télécharger le dossier complet »** (un seul PDF). Quand tout est fait : **« Session clôturée »** et la ligne disparaît d'À faire.`,
   },
   {
+    id: 'facture-parcours',
+    q: 'Facturer un parcours GEIQ (une facture par apprenant à la fin)',
+    keys: ['facture geiq', 'facturer geiq', 'facturation parcours', 'facture par apprenant', 'facture a la fin du parcours', 'geiq a facturer', 'reste a facturer geiq', 'facturer a la fin'],
+    a: `Un parcours **GEIQ** se facture **à la fin, une facture par apprenant** (réglage automatique, modifiable sur la fiche du parcours › **Facturation** pour tout autre parcours) :
+- ses sessions ne sont **plus « à facturer »** une par une (planning, tableau de bord, À faire, Facturation) ; la fiche de la session indique « Facturée avec le parcours » ;
+- quand le parcours est **terminé**, **Facturation › Parcours (fin)** liste ses apprenants : nom de la facture, entreprise, **« Facturé »** ; il apparaît aussi dans **À faire** tant qu'il reste des apprenants à facturer.`,
+  },
+  {
     id: 'aipr',
     q: 'Attestation de formation AIPR',
     keys: ['aipr', 'attestation aipr', 'ticket aipr', 'numero de ticket', 'identifiant centre', 'favorable', 'defavorable', 'examen aipr'],

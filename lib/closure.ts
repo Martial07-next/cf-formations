@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { computeDossierTodo } from '@/lib/dossier-todo';
+import { deferredSessions } from '@/lib/program-billing';
 import { loanText, missingOf, type ClothingLoan } from '@/lib/vetements';
 
 /**
@@ -29,7 +30,7 @@ export type Closure = {
 };
 
 export const CLOSURE_SESSION_SEL =
-  'id, title, status, start_at, end_at, trainer_id, template_id, trainers(full_name, email), session_trainees(trainee_id, status)';
+  'id, title, status, start_at, end_at, trainer_id, template_id, poec_id, trainers(full_name, email), session_trainees(trainee_id, status)';
 
 const one = (v: any) => (Array.isArray(v) ? v[0] ?? null : v ?? null);
 
@@ -63,6 +64,8 @@ export async function loadClosures(supabase: SupabaseClient, sessions: any[]): P
   ]);
   const { todo, dossierComplete } = await computeDossierTodo(supabase, sessions, { dayRows, moduleRows, linkRows });
   const billed = billRows ? new Map(billRows.map((r) => [r.id, Boolean(r.billing_done)])) : null;
+  // Parcours facturé à la fin (une facture par apprenant) : pas de facturation par session.
+  const deferred = await deferredSessions(supabase, sessions.map((s) => ({ id: s.id, poec_id: s.poec_id ?? null })));
 
   for (const s of sessions) {
     const t = one(s.trainers);
@@ -85,7 +88,7 @@ export async function loadClosures(supabase: SupabaseClient, sessions: any[]): P
         };
       });
     const left = todo[s.id] || { trainer: 0, office: 0 };
-    const b = billed ? billed.get(s.id) ?? false : null;
+    const b = billed && !deferred.has(s.id) ? billed.get(s.id) ?? false : null;
     const complete = Boolean(dossierComplete[s.id]);
     out[s.id] = {
       sessionId: s.id,

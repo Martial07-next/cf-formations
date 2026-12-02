@@ -1,3 +1,5 @@
+import { ProgramBillingMode } from '@/components/billing/program-billing-mode';
+import { billingModeOf } from '@/lib/program-billing';
 import { BackLink } from '@/components/back-link';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
@@ -179,6 +181,13 @@ export default async function PoecProgramPage({
           />
         </section>
         )}
+
+        <ProgramBillingMode
+          programId={program.id}
+          mode={billingModeOf(program as any)}
+          isDefault={!(program as any).billing_mode}
+          canEdit={Boolean(profile?.can_invoice) || ['admin', 'bureau'].includes(profile?.role || '')}
+        />
 
         {!custom && (
           <section className="panel">

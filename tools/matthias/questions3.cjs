@@ -39,4 +39,6 @@ module.exports = [
 ['la case fait sur digiforma se coche toute seule ?', ['df-progress', 'df-trainer']],
 ['ou je mets le numero de ticket aipr', 'aipr'],
 ['attestation aipr favorable', 'aipr'],
+['comment facturer le geiq', 'facture-parcours'],
+['une facture par apprenant a la fin du parcours', 'facture-parcours'],
 ];

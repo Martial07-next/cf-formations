@@ -32,6 +32,7 @@ import { loadDocs, loadDocSignatures } from '@/lib/documents-server';
 import { DashCard as Card, type DashItem as Item } from '@/components/dash-card';
 import { LiveClock } from '@/components/live-clock';
 import { firstNameOf } from '@/lib/person-name';
+import { deferredSessions } from '@/lib/program-billing';
 
 export const metadata = { title: 'Tableau de bord · CF PLANNING' };
 
@@ -77,7 +78,7 @@ export default async function DashboardPage() {
     ? run(supabase.from('sessions').select('id, title, start_at, status, trainer_id, session_trainees(status)').gte('start_at', today).lt('start_at', alertHorizon(today)).order('start_at'))
     : Promise.resolve({ data: [] as any[] });
   const billP = billing
-    ? run(supabase.from('sessions').select('id, title, start_at, end_at, status, billing_done').eq('billing_done', false).neq('status', 'brouillon').lt('end_at', `${nowKey}`).gte('end_at', `${ago120}T00:00:00`).order('end_at'))
+    ? run(supabase.from('sessions').select('id, title, start_at, end_at, status, poec_id, billing_done').eq('billing_done', false).neq('status', 'brouillon').lt('end_at', `${nowKey}`).gte('end_at', `${ago120}T00:00:00`).order('end_at'))
     : Promise.resolve({ data: [] as any[], error: null as any });
 
   // Sessions des 60 derniers jours jusqu'aux 7 prochains : aujourd'hui, semaine, dossiers.
@@ -229,7 +230,9 @@ export default async function DashboardPage() {
     if (!billErr) {
       // Documents complets : prêts à facturer, en tête. La session quitte la liste quand
       // « Facturation faite » est cochée (fiche session › Facturation, ou page Facturation).
-      const rows = ((bill as any[]) || []).sort((a, b) => Number(Boolean(dossierComplete[b.id])) - Number(Boolean(dossierComplete[a.id])));
+      // Parcours facturé à la fin (une facture par apprenant) : ses sessions ne sont pas à facturer une par une.
+      const deferred = await deferredSessions(supabase as any, (bill as any[]) || []);
+      const rows = ((bill as any[]) || []).filter((s) => !deferred.has(s.id)).sort((a, b) => Number(Boolean(dossierComplete[b.id])) - Number(Boolean(dossierComplete[a.id])));
       toBill = rows.map((s) => ({
         href: `/sessions/${s.id}#facturation`,
         title: s.title,

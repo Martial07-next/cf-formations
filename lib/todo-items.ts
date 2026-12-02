@@ -113,6 +113,28 @@ export async function loadTodoItems(supabase: SupabaseClient, profile: { role: s
     });
   }
 
+  // ---- Parcours facturés à la fin : une facture par apprenant, une fois le parcours terminé ----
+  try {
+    const { loadProgramBilling } = await import('@/lib/program-billing');
+    const pb = await loadProgramBilling(supabase, today);
+    for (const p of pb.programs.filter((x) => x.ended)) {
+      const left = p.trainees.filter((t) => !t.done).length;
+      if (!left) continue;
+      items.push({
+        key: `pbill-${p.id}`,
+        kind: 'link',
+        group: 'apres',
+        urgency: 2,
+        href: '/facturation?vue=parcours',
+        title: `${p.title} : ${left} apprenant${left > 1 ? 's' : ''} à facturer`,
+        meta: `Parcours terminé le ${p.end_date.split('-').reverse().join('/')} · une facture par apprenant`,
+        label: 'Facturation du parcours',
+      });
+    }
+  } catch {
+    // migration 84 absente : rien
+  }
+
   // ---- Administration ----
   if (admin) {
     const [{ count }, { data: settings }] = admin as any;

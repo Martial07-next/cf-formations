@@ -458,7 +458,7 @@ export default async function Page({
       ? start(supabase.from('sessions').select('id, created_by, profiles!sessions_created_by_fkey(full_name)').in('id', sessionIdsEarly))
       : Promise.resolve({ data: [] as any[] }),
     billing: sessionIdsEarly.length
-      ? start(supabase.from('sessions').select('id, billing_done').in('id', sessionIdsEarly))
+      ? start(supabase.from('sessions').select('id, billing_done, poec_id').in('id', sessionIdsEarly))
       : Promise.resolve({ data: [] as any[], error: null }),
     // Lien Digiforma des autres documents (migration 36) : session 100 % dématérialisée.
     dfLink: sessionIdsEarly.length
@@ -594,7 +594,13 @@ export default async function Page({
   const dossierBadge: Record<string, DossierBadge> = dossierBadges({
     sessions: (sessions as any[]) || [],
     todo: { dossierComplete, trainerDone, todo },
-    billRows: billRows as any[],
+    // Parcours facturé à la fin (une facture par apprenant) : pas d'étape « à facturer » par session.
+    billRows: await (async () => {
+      const rows = (billRows as any[]) || [];
+      const { deferredSessions } = await import('@/lib/program-billing');
+      const deferred = await deferredSessions(supabase as any, rows);
+      return rows.map((r) => (deferred.has(r.id) ? { ...r, billing_done: true } : r));
+    })(),
     billError,
     invRows: invRows as any[],
     dfRows: dfRows as any[],
