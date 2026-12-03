@@ -1574,7 +1574,9 @@ export async function digiformaInstructorLinks(dfId: string): Promise<{ availabl
   const urlLike = (t: string | null) => (t ? pick(f[`${t}#leaf`], URL_FIELDS) || (f[`${t}#leaf`] || []).find((x) => /extranet.*(url|link)|access.*(url|link)/i.test(x)) || null : null);
   const urlOn = urlLike(it);
   const urlIn = !urlOn && jt ? urlLike(jt) : null;
-  if (!urlOn && !urlIn) return { available: false, links: [], why: `aucun lien sur ${it}${jt ? ` / ${jt}` : ''}` };
+  // Pas de lien par intervenant : lien extranet de la session (TrainingSession.extranetUrl), donné à l'intervenant reconnu.
+  const sessUrl = !urlOn && !urlIn ? pick(f[`${sessT}#leaf`], ['extranetUrl']) : null;
+  if (!urlOn && !urlIn && !sessUrl) return { available: false, links: [], why: `aucun lien sur ${it}${jt ? ` / ${jt}` : ''} ni sur la session` };
   const direct = who(it);
   const nested = jt ? who(jt) : '';
   const selection = [
@@ -1582,11 +1584,11 @@ export async function digiformaInstructorLinks(dfId: string): Promise<{ availabl
     /fn:|ln:|full:/.test(direct) ? direct : '',
     inner && (nested || urlIn) ? `one: ${inner} { ${[nested, urlIn ? sel('u', urlIn) : ''].filter(Boolean).join(' ')} }` : '',
   ].filter(Boolean).join(' ');
-  const data = await digiformaFetch(`query($id: ID!) { s: ${sh.oneField}(id: $id) { id ins: ${insF} { ${selection} } } }`, { id: dfId });
+  const data = await digiformaFetch(`query($id: ID!) { s: ${sh.oneField}(id: $id) { id ${sessUrl ? `su: ${sessUrl}` : ''} ins: ${insF} { ${selection} } } }`, { id: dfId });
   const links: InstructorLink[] = [];
   for (const raw of (data?.s?.ins as any[]) || []) {
     const p = /fn:|ln:|full:/.test(direct) ? raw : raw?.one || {};
-    const url = String(raw?.u || raw?.one?.u || '').trim();
+    const url = String(raw?.u || raw?.one?.u || data?.s?.su || '').trim();
     const name = String(p?.full || [p?.fn, p?.ln].filter(Boolean).join(' ') || '').trim();
     const email = p?.em ? String(p.em).trim() : null;
     if (url && /^https?:\/\//i.test(url) && (name || email)) links.push({ name, email, url });
