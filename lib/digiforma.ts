@@ -428,6 +428,7 @@ export async function digiformaStructure(): Promise<string> {
   const lines = [
     `Requêtes : sessions = ${sh.listField || '?'}, session = ${sh.oneField || '?'}`,
     `${sessT} : ${(f[sessT] || []).join(', ')}`,
+    `Intervenants : ${['TrainingSessionInstructor', 'Instructor'].filter((t) => f[t]).map((t) => `${t} (${(f[`${t}#leaf`] || []).join(', ')})`).join(' · ') || '?'}`,
     `Statut utilisé : ${sh.status || 'aucun'} · dates : ${sh.start || '?'} / ${sh.end || '?'}`,
     `Modules (sous-sessions) : ${ms.sub ? `${ms.sub.field} (${ms.sub.type}) · ${ms.sub.name || '-'} ${ms.sub.start} ${ms.sub.end} ${ms.sub.trainees ? '· stagiaires' : ''}` : 'aucun'}`,
     `Créneaux : ${ms.slots ? `${ms.slots.field} (${ms.slots.type}) · ${ms.slots.start} ${ms.slots.startTime} ${ms.slots.endTime} · module du créneau : ${ms.slotModule ? `${ms.slotModule.field} (${ms.slotModule.name || 'sans nom'})` : 'aucun'}` : 'aucun'}`,
@@ -1539,5 +1540,55 @@ export async function digiformaExtranetLinks(dfId: string): Promise<{ available:
     }
   }
   links.sort((a, b) => `${a.lastName} ${a.firstName || ''}`.localeCompare(`${b.lastName} ${b.firstName || ''}`, 'fr'));
+  return { available: true, links };
+}
+
+
+/* ------------------------------------------------------------------------
+ * Lien d'accès de chaque intervenant d'une session (page « Accès » de
+ * Digiforma) : champ URL lu dans le schéma, sur l'intervenant de la session
+ * (TrainingSessionInstructor) ou sur l'intervenant lui-même.
+ * ---------------------------------------------------------------------- */
+
+export type InstructorLink = { name: string; email: string | null; url: string };
+const URL_FIELDS = ['extranetUrl', 'extranetURL', 'extranetLink', 'accessUrl', 'accessLink', 'url', 'link'];
+
+export async function digiformaInstructorLinks(dfId: string): Promise<{ available: boolean; links: InstructorLink[]; why?: string }> {
+  const f = await schemaFields();
+  const sh = await sessionShape();
+  const sessT = f.TrainingSession ? 'TrainingSession' : 'Session';
+  const insF = pick(f[sessT], ['trainingSessionInstructors', 'instructors', 'trainers']);
+  const it = insF && !(f[`${sessT}#leaf`] || []).includes(insF) ? f[`${sessT}.${insF}#type`]?.[0] || null : null;
+  if (!sh.oneField || !insF || !it) return { available: false, links: [], why: 'intervenants de session introuvables' };
+  const who = (t: string) => {
+    const l = f[`${t}#leaf`] || [];
+    return [
+      sel('fn', pick(l, ['firstname', 'firstName', 'first_name'])),
+      sel('ln', pick(l, ['lastname', 'lastName', 'last_name'])),
+      sel('full', pick(l, ['fullName', 'name'])),
+      sel('em', pick(l, ['email', 'mail'])),
+    ].filter(Boolean).join(' ');
+  };
+  const inner = ['instructor', 'trainer', 'user', 'person'].find((n) => (f[it] || []).includes(n) && !(f[`${it}#leaf`] || []).includes(n));
+  const jt = inner ? f[`${it}.${inner}#type`]?.[0] || null : null;
+  const urlOn = pick(f[`${it}#leaf`], URL_FIELDS);
+  const urlIn = !urlOn && jt ? pick(f[`${jt}#leaf`], URL_FIELDS) : null;
+  if (!urlOn && !urlIn) return { available: false, links: [], why: `aucun lien sur ${it}${jt ? ` / ${jt}` : ''}` };
+  const direct = who(it);
+  const nested = jt ? who(jt) : '';
+  const selection = [
+    urlOn ? sel('u', urlOn) : '',
+    /fn:|ln:|full:/.test(direct) ? direct : '',
+    inner && (nested || urlIn) ? `one: ${inner} { ${[nested, urlIn ? sel('u', urlIn) : ''].filter(Boolean).join(' ')} }` : '',
+  ].filter(Boolean).join(' ');
+  const data = await digiformaFetch(`query($id: ID!) { s: ${sh.oneField}(id: $id) { id ins: ${insF} { ${selection} } } }`, { id: dfId });
+  const links: InstructorLink[] = [];
+  for (const raw of (data?.s?.ins as any[]) || []) {
+    const p = /fn:|ln:|full:/.test(direct) ? raw : raw?.one || {};
+    const url = String(raw?.u || raw?.one?.u || '').trim();
+    const name = String(p?.full || [p?.fn, p?.ln].filter(Boolean).join(' ') || '').trim();
+    const email = p?.em ? String(p.em).trim() : null;
+    if (url && /^https?:\/\//i.test(url) && (name || email)) links.push({ name, email, url });
+  }
   return { available: true, links };
 }

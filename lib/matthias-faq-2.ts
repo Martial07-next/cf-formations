@@ -341,7 +341,7 @@ Une session venue de Digiforma supprimée ici **n'est pas recréée** par la syn
     keys: ['confirmee', 'brouillon', 'statut session', 'planifiee', 'en cours', 'terminee', 'changer statut'],
     a: `- **Brouillon** : en préparation, pas comptée (heures, tableaux).
 - **En attente / planifiée** : prévue, pas encore confirmée.
-- **Confirmée** : validée.
+- **Confirmée** : validée. Une session placée depuis **Digiforma** est confirmée d'office.
 Le jour même, la carte affiche aussi « En cours », puis « Terminée ». Le statut se change dans le panneau Informations de la fiche.`,
   },
   {
@@ -428,6 +428,14 @@ Dossier > « Documents de fin de formation » : **« Toutes les appréciations d
     keys: ['initiale', 'cursus', 'recyclage stagiaire', 'marquer recyclage', 'duree recyclage', 'objectifs recyclage', 'objectifs du recyclage'],
     a: `Si la formation existe en recyclage, chaque stagiaire est marqué **INITIALE** ou **RECYCLAGE** sur la fiche session.
 Les attestations l'écrivent devant l'intitulé, prennent la **durée** et les **objectifs du recyclage** (catalogue), et le recyclage demande le **titre d'habilitation** précédent.`,
+  },
+  {
+    id: 'df-trainer-link',
+    q: 'Lien « Accès formateur » ajouté tout seul',
+    keys: ['lien intervenant', 'lien formateur automatique', 'lien acces formateur automatique', 'ajouter lien intervenant', 'lien digiforma automatique'],
+    a: `Quand une session a un **formateur** et pas encore de lien Digiforma, la plateforme cherche sur Digiforma l'**intervenant** de la session qui porte **le même nom** (ou le même e-mail) et ajoute **son lien d'accès** comme « Accès formateur Digiforma ».
+- Ça se fait en **plaçant** la session, en **changeant de formateur** et à chaque synchronisation (sessions des 30 prochains jours).
+- Un lien déjà saisi ou « Pas de lien pour cette session » n'est jamais remplacé.`,
   },
   {
     id: 'hab-objectifs',

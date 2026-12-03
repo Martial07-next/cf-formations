@@ -65,6 +65,11 @@ export async function updateSessionDetails(sessionId: string, formData: FormData
       /* migration 48 absente */
     }
   }
+  // Formateur reconnu parmi les intervenants Digiforma : lien « Accès formateur » ajouté s'il manque.
+  if (fields.trainer_id) {
+    const { autoTrainerLink } = await import('@/lib/trainer-link');
+    await autoTrainerLink(supabase, sessionId);
+  }
 
   revalidatePath(`/sessions/${sessionId}`);
   revalidatePath('/');

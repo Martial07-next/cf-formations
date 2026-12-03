@@ -94,7 +94,7 @@ const plain = (v: string) =>
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
 const roomKey = (v: string) => plain(v).replace(/\b(salle|room|la|le|de|du)\b/g, ' ').replace(/\s+/g, ' ').trim();
-const personWords = (v: string) => plain(v).split(' ').filter(Boolean).sort().join(' ');
+export const personWords = (v: string) => plain(v).split(' ').filter(Boolean).sort().join(' ');
 
 /** Salles réelles (ni « À affecter », ni lieux INTRA) et formateurs actifs. */
 export async function loadPlaceRefs(supabase: SupabaseClient): Promise<PlaceRefs> {
@@ -215,7 +215,7 @@ export async function placeModuleRow(
       room_id: holding.id,
       start_at: m.start_at,
       end_at: m.end_at,
-      status: 'planifiee',
+      status: 'confirmee', // Session réelle sur Digiforma : confirmée d'office.
       digiforma_ref: m.key,
       notes: `Module Digiforma « ${m.name || m.df_session_name} » (session ${m.df_session_name}) : salle et formateur à choisir.`,
     })
@@ -275,7 +275,7 @@ async function placeGroup(
       room_id: holding.id,
       start_at: startAt,
       end_at: endAt,
-      status: 'planifiee',
+      status: 'confirmee', // Session réelle sur Digiforma : confirmée d'office.
       digiforma_ref: first.key,
       notes: `Session Digiforma « ${first.df_session_name} » : modules ${names.join(', ')} (horaires repris de Digiforma) · salle et formateur à choisir.`,
     })

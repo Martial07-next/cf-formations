@@ -21,7 +21,7 @@ export async function placeDigiformaModule(
   choice?: { roomId: string | null; trainerId: string | null },
   /** Assistant « Placer » : nom de la session et réglages (enregistrés pour cette session seulement). */
   extra?: { title?: string | null; settings?: Record<string, unknown> | null }
-): Promise<Result<{ sessionId: string; warning?: string; settingsWarning?: string }>> {
+): Promise<Result<{ sessionId: string; warning?: string; settingsWarning?: string; linkAdded?: boolean }>> {
   if (!(await requireManager())) return FORBIDDEN;
   const supabase = await createClient();
   const { data: m, error } = await supabase.from('digiforma_modules').select('*').eq('key', key).maybeSingle();
@@ -70,9 +70,12 @@ export async function placeDigiformaModule(
       }
     }
   }
+  // Formateur reconnu parmi les intervenants Digiforma : son lien d'accès est ajouté.
+  const { autoTrainerLink } = await import('@/lib/trainer-link');
+  const linked = (await autoTrainerLink(supabase, r.sessionId)) === 'added';
   revalidatePath('/');
   revalidatePath(`/sessions/${r.sessionId}`);
-  return { ...r, ...(settingsWarning ? { settingsWarning } : {}) };
+  return { ...r, ...(settingsWarning ? { settingsWarning } : {}), ...(linked ? { linkAdded: true } : {}) };
 }
 
 /** Assistant « Placer » : réglages de la formation du catalogue choisie (valeurs de départ). */
@@ -131,7 +134,10 @@ export async function autoSyncDigiforma(): Promise<{ ran: boolean; changed: numb
       .select('id');
     if (error || !data?.length) return none;
     const r = await runDigiformaSync(admin, 25_000);
-    if (r.ok && r.changed) {
+    // Lien « Accès formateur » : repris de Digiforma quand le formateur y est intervenant.
+    const { fillTrainerLinks } = await import('@/lib/trainer-link');
+    const links = await fillTrainerLinks(admin).catch(() => 0);
+    if ((r.ok && r.changed) || links) {
       revalidatePath('/');
       revalidatePath('/sessions');
     }

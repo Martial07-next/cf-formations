@@ -43,4 +43,6 @@ module.exports = [
 ['une facture par apprenant a la fin du parcours', 'facture-parcours'],
 ['ou mettre les objectifs du certificat d habilitation', 'hab-objectifs'],
 ['le formateur peut ajouter les objectifs du certificat', 'hab-objectifs'],
+['le lien de l intervenant digiforma s ajoute tout seul ?', 'df-trainer-link'],
+['lien formateur automatique', 'df-trainer-link'],
 ];
