@@ -1575,7 +1575,8 @@ export async function digiformaInstructorLinks(dfId: string): Promise<{ availabl
   const urlOn = urlLike(it);
   const urlIn = !urlOn && jt ? urlLike(jt) : null;
   // Pas de lien par intervenant : lien extranet de la session (TrainingSession.extranetUrl), donné à l'intervenant reconnu.
-  const sessUrl = !urlOn && !urlIn ? pick(f[`${sessT}#leaf`], ['extranetUrl']) : null;
+  // Le lien extranet de la session n'est PAS celui du formateur (« Espace apprenant et accès ») : jamais utilisé.
+  const sessUrl: string | null = null;
   if (!urlOn && !urlIn && !sessUrl) return { available: false, links: [], why: `aucun lien sur ${it}${jt ? ` / ${jt}` : ''} ni sur la session` };
   const direct = who(it);
   const nested = jt ? who(jt) : '';

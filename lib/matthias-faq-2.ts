@@ -433,9 +433,8 @@ Les attestations l'écrivent devant l'intitulé, prennent la **durée** et les *
     id: 'df-trainer-link',
     q: 'Lien « Accès formateur » ajouté tout seul',
     keys: ['lien intervenant', 'lien formateur automatique', 'lien acces formateur automatique', 'ajouter lien intervenant', 'lien digiforma automatique'],
-    a: `Quand une session a un **formateur** et pas encore de lien Digiforma, la plateforme cherche sur Digiforma l'**intervenant** de la session qui porte **le même nom** (ou le même e-mail) et ajoute **son lien d'accès** comme « Accès formateur Digiforma ».
-- Ça se fait en **plaçant** la session, en **changeant de formateur** et à chaque synchronisation (sessions des 30 prochains jours).
-- Un lien déjà saisi ou « Pas de lien pour cette session » n'est jamais remplacé.`,
+    a: `Le lien du formateur se trouve sur Digiforma dans **« Espace apprenant et accès »** (lien de l'intervenant) : il faut le **copier-coller** dans la session (« Accès formateur Digiforma »).
+L'API de Digiforma ne donne pas ce lien : la plateforme ne peut pas l'ajouter toute seule.`,
   },
   {
     id: 'hab-objectifs',

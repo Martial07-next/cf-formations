@@ -37,7 +37,7 @@ export async function autoTrainerLink(supabase: SupabaseClient, sessionId: strin
     const byMail = mail ? res.links.filter((l) => (l.email || '').trim().toLowerCase() === mail) : [];
     const byName = words ? res.links.filter((l) => l.name && personWords(l.name) === words) : [];
     const hit = byMail.length === 1 ? byMail[0] : byName.length === 1 ? byName[0] : null;
-    if (!hit) return 'skip';
+    if (!hit || SESSION_EXTRANET_RE.test(hit.url)) return 'skip';
 
     const link = { id: 'main', label: 'Session Digiforma', url: hit.url, audience: 'all' };
     const { error: e1 } = noLinksCol
@@ -53,7 +53,20 @@ export async function autoTrainerLink(supabase: SupabaseClient, sessionId: strin
  * Au passage de la synchronisation : sessions en cours ou à venir (30 jours)
  * avec un formateur mais sans lien Digiforma. Quelques-unes à chaque fois.
  */
+/** Lien extranet de la session (…digiforma.net/ts/123) posé par erreur à la place du lien formateur. */
+export const SESSION_EXTRANET_RE = /^https:\/\/[a-z0-9-]+\.digiforma\.net\/ts\/\d+\/?$/i;
+
+async function purgeSessionExtranet(supabase: SupabaseClient) {
+  const { data } = await supabase.from('sessions').select('id, digiforma_docs_url, digiforma_links').like('digiforma_docs_url', '%digiforma.net/ts/%').limit(200);
+  for (const s of (data as any[]) || []) {
+    const links = readDfLinks(s);
+    if (!SESSION_EXTRANET_RE.test(String(s.digiforma_docs_url || '').trim()) || links.length > 1) continue;
+    await supabase.from('sessions').update({ digiforma_links: null, digiforma_docs_url: null }).eq('id', s.id);
+  }
+}
+
 export async function fillTrainerLinks(supabase: SupabaseClient, max = 4): Promise<number> {
+  await purgeSessionExtranet(supabase).catch(() => {});
   const now = new Date();
   const today = now.toISOString().slice(0, 10);
   const soon = new Date(now.getTime() + 30 * 86400000).toISOString().slice(0, 10);
