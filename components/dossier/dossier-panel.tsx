@@ -563,7 +563,7 @@ export function DossierPanel({
         const list = trainees.filter((t) => habEntryDone(habData?.trainees?.[t.id], habSugg) && hasTitle(t.id));
         if (list.length) {
           const { buildHabilitationPdf } = await import('@/lib/pdf-habilitation');
-          parts.push(await buildHabilitationPdf({ ...habSession, symbols: habSugg, trainees: list.map((t) => ({ id: t.id, name: habSession.certNames?.[t.id] || t.name })), entries: habData?.trainees || {} }));
+          parts.push(await buildHabilitationPdf({ ...habSession, objectifs: (habData?.objectifs ?? habSession.objectifs ?? '').trim() || null, symbols: habSugg, trainees: list.map((t) => ({ id: t.id, name: habSession.certNames?.[t.id] || t.name })), entries: habData?.trainees || {} }));
         }
       }
       for (const d of documents) {

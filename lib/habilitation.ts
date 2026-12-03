@@ -93,6 +93,8 @@ export type HabData = {
   trainees?: Record<string, HabEntry>;
   /** Symboles choisis pour la session (proposés à tous les stagiaires). */
   symbols?: string[];
+  /** Objectifs du certificat, communs à tous les stagiaires (saisis par le formateur). */
+  objectifs?: string;
 };
 
 /**

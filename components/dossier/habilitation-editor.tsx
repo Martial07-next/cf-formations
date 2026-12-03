@@ -124,7 +124,7 @@ export function HabilitationEditor({
       if (!list.length) throw new Error(only ? 'Titre d’habilitation manquant : certificat bloqué.' : 'Aucun certificat prêt (avis et symboles à donner).');
       const { buildHabilitationPdf } = await import('@/lib/pdf-habilitation');
       const { downloadPdf } = await import('@/lib/pdf-dossier');
-      const bytes = await buildHabilitationPdf({ ...session, symbols: base, trainees: list.map((t) => ({ id: t.id, name: session.certNames?.[t.id] || t.name })), entries: data.trainees || {} });
+      const bytes = await buildHabilitationPdf({ ...session, objectifs: (data.objectifs ?? session.objectifs ?? '').trim() || null, symbols: base, trainees: list.map((t) => ({ id: t.id, name: session.certNames?.[t.id] || t.name })), entries: data.trainees || {} });
       downloadPdf(bytes, only ? `Certificat habilitation - ${list[0].name}.pdf` : `Certificats habilitation - ${session.title}.pdf`);
     } catch (e: any) {
       setError(e?.message || 'PDF impossible.');
@@ -228,6 +228,19 @@ export function HabilitationEditor({
             <SymbolPicker value={base} suggested={session.symbols} onChange={(v) => setData((d) => ({ ...d, symbols: v }))} />
           )}
         </div>
+
+        {/* Objectifs : les mêmes pour tous les stagiaires */}
+        <label className="field hab-objectifs">
+          <span>Objectifs du certificat <small className="hint">(communs à tous les stagiaires · une ligne par objectif)</small></span>
+          <textarea
+            className="input"
+            rows={3}
+            value={data.objectifs ?? session.objectifs ?? ''}
+            disabled={!canEdit}
+            placeholder="Ex. Réaliser en sécurité des opérations d’ordre électrique…"
+            onChange={(e) => setData((d) => ({ ...d, objectifs: e.target.value }))}
+          />
+        </label>
 
         {/* 2. Un certificat par stagiaire */}
         <p className="hab-step-line"><span className="hab-step">2</span> Pour chaque stagiaire : ton avis, et ses symboles s’il n’obtient pas tout.</p>

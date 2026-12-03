@@ -41,4 +41,6 @@ module.exports = [
 ['attestation aipr favorable', 'aipr'],
 ['comment facturer le geiq', 'facture-parcours'],
 ['une facture par apprenant a la fin du parcours', 'facture-parcours'],
+['ou mettre les objectifs du certificat d habilitation', 'hab-objectifs'],
+['le formateur peut ajouter les objectifs du certificat', 'hab-objectifs'],
 ];

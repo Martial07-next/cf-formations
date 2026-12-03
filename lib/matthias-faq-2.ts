@@ -425,9 +425,17 @@ Dossier > « Documents de fin de formation » : **« Toutes les appréciations d
   {
     id: 'do-recyclage',
     q: 'Stagiaire en initial ou en recyclage',
-    keys: ['initiale', 'cursus', 'recyclage stagiaire', 'marquer recyclage', 'duree recyclage', 'objectifs recyclage'],
+    keys: ['initiale', 'cursus', 'recyclage stagiaire', 'marquer recyclage', 'duree recyclage', 'objectifs recyclage', 'objectifs du recyclage'],
     a: `Si la formation existe en recyclage, chaque stagiaire est marqué **INITIALE** ou **RECYCLAGE** sur la fiche session.
 Les attestations l'écrivent devant l'intitulé, prennent la **durée** et les **objectifs du recyclage** (catalogue), et le recyclage demande le **titre d'habilitation** précédent.`,
+  },
+  {
+    id: 'hab-objectifs',
+    q: 'Objectifs du certificat d’habilitation',
+    keys: ['objectifs certificat', 'objectifs du certificat', 'objectifs habilitation', 'objectif habilitation', 'objectifs certificats', 'certificat objectifs'],
+    a: `Les objectifs se saisissent **en remplissant les certificats d'habilitation** (Documents → Certificats d'habilitation) : champ **« Objectifs du certificat »**, **communs à tous les stagiaires**, une ligne par objectif.
+- Le formateur ou le bureau peut les écrire ou les corriger ; c'est enregistré tout seul.
+- Le champ est prérempli avec les objectifs de la formation (paramètres), puis c'est ce qui est écrit dans le certificat qui est imprimé.`,
   },
   {
     id: 'do-loan',
