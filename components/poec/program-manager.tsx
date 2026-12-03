@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  Plus, X, Trash2, UserPlus, Search, Link2, Mail, Copy, Pencil, RefreshCcw, PenLine, Unlink, Briefcase, Check, RotateCcw,
+  Plus, X, Trash2, UserPlus, Search, Link2, Mail, Copy, Pencil, RefreshCcw, PenLine, Unlink, Briefcase, Check, RotateCcw, Stamp,
 } from 'lucide-react';
 import {
   addProgramTrainees, createProgramTrainee, updateProgramTrainee, removeProgramTrainee, searchTrainees,
@@ -491,6 +491,8 @@ export function ConventionsPanel({
 }) {
   const [editing, setEditing] = useState<Convention | null>(null);
   const [signing, setSigning] = useState<string[] | null>(null);
+  // Modifier la signature CF Réseaux déjà posée (les autres parties gardent la leur).
+  const [replacing, setReplacing] = useState(false);
   const [signer, setSigner] = useState(director.name.replace(/^(Madame|Monsieur)\s+/i, ''));
   const [empty, setEmpty] = useState(true);
   const pad = useRef<SignaturePadHandle>(null);
@@ -542,7 +544,7 @@ export function ConventionsPanel({
       {!members.length && <p className="hint">Ajoute les stagiaires du groupe : une convention est préparée pour chacun, sur chaque période de stage.</p>}
       <div className="form-actions" style={{ marginBottom: 14 }}>
         {toSign.length > 0 && (
-          <button type="button" className="primary" onClick={() => { setError(null); setSigning(toSign.map((c) => c.id)); }}>
+          <button type="button" className="primary" onClick={() => { setError(null); setReplacing(false); setSigning(toSign.map((c) => c.id)); }}>
             <PenLine size={15} aria-hidden /> Signer pour CF Réseaux ({toSign.length})
           </button>
         )}
@@ -606,6 +608,17 @@ export function ConventionsPanel({
                           >
                             <RefreshCcw size={14} />
                           </button>
+                          {c.cf_signed_at && (
+                            <button
+                              type="button"
+                              className="small icon ghost"
+                              aria-label="Modifier la signature CF Réseaux"
+                              title="Modifier la signature / le cachet de CF Réseaux (les autres signatures restent)"
+                              onClick={() => { setError(null); setReplacing(true); setSigning([c.id]); }}
+                            >
+                              <Stamp size={14} />
+                            </button>
+                          )}
                           {(c.cf_signed_at || c.company_signed_at || c.trainee_signed_at || c.ft_signed_at) && (
                             <button
                               type="button"
@@ -671,7 +684,7 @@ export function ConventionsPanel({
         )}
       </Modal>
 
-      <Modal open={!!signing} onClose={() => setSigning(null)} title="Signature CF Réseaux">
+      <Modal open={!!signing} onClose={() => setSigning(null)} title={replacing ? 'Modifier la signature CF Réseaux' : 'Signature CF Réseaux'}>
         {error && <div role="alert" className="alert alert-error">{error}</div>}
         <p className="hint" style={{ marginTop: 0 }}>
           {signing && signing.length > 1
@@ -683,7 +696,8 @@ export function ConventionsPanel({
           Signataire
           <input value={signer} onChange={(e) => setSigner(e.target.value)} placeholder={signerName} />
         </label>
-        <SignWithStamp ref={cfPad} height={170} onReady={(ok) => setEmpty(!ok)} stampLabel="Cachet CF Réseaux" defaultStamp={cachet} />
+        <p className="hint" style={{ marginTop: 0 }}>Signature seule, cachet seul ou les deux : choisis ci-dessous (retire le cachet pour signer sans).</p>
+        <SignWithStamp key={`${replacing}-${signing?.join(',')}`} ref={cfPad} height={170} onReady={(ok) => setEmpty(!ok)} stampLabel="Cachet CF Réseaux" defaultStamp={cachet} allowStampOnly />
         <div className="sign-actions">
           <button
             type="button"
@@ -691,12 +705,11 @@ export function ConventionsPanel({
             disabled={isPending || empty}
             onClick={() => {
               const got = cfPad.current?.get();
-              const sig = got?.signature;
-              if (!sig || !signing) return setError('Signe dans le cadre (ou importe ta signature).');
-              run(() => signAsCf(program.id, signing, signer, sig, got?.stamp || null), () => setSigning(null));
+              if (!signing || (!got?.signature && !got?.stamp)) return setError('Signe, importe ta signature ou ajoute le cachet.');
+              run(() => signAsCf(program.id, signing, signer, got.signature || null, got.stamp || null, replacing), () => setSigning(null));
             }}
           >
-            Signer {signing && signing.length > 1 ? `les ${signing.length} conventions` : 'la convention'}
+            {replacing ? 'Remplacer la signature CF Réseaux' : `Signer ${signing && signing.length > 1 ? `les ${signing.length} conventions` : 'la convention'}`}
           </button>
         </div>
       </Modal>

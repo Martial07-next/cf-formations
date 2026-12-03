@@ -340,16 +340,37 @@ export async function saveConvention(programId: string, id: string, fd: FormData
 }
 
 /** Signature CF Réseaux, sur une ou plusieurs conventions d'un coup. */
-export async function signAsCf(programId: string, ids: string[], signer: string, signature: string, stamp?: string | null): Promise<ActionResult> {
+export async function signAsCf(
+  programId: string,
+  ids: string[],
+  signer: string,
+  signature: string | null,
+  stamp?: string | null,
+  /** Remplace la signature CF Réseaux déjà posée (les autres parties ne changent pas). */
+  replace = false
+): Promise<ActionResult> {
   if (!(await requireManager())) return FORBIDDEN;
-  // Signature dessinée, ou image importée (signature scannée).
-  if (!validSignature(signature) && !validStamp(signature)) return { ok: false, error: 'Signature manquante.' };
+  // Signature (dessinée ou image importée), cachet, ou les deux : au moins l'un des deux.
+  const sigOk = Boolean(signature) && (validSignature(signature as string) || validStamp(signature));
+  const stampOk = validStamp(stamp);
+  if (!sigOk && !stampOk) return { ok: false, error: 'Signe, importe une signature ou ajoute le cachet.' };
+  if (signature && !sigOk) return { ok: false, error: 'Signature illisible : recommence.' };
   if (!ids.length) return { ok: false, error: 'Aucune convention à signer.' };
   const supabase = await createClient();
-  const base = { cf_signature: signature, cf_signer: signer.trim().slice(0, 120) || null, cf_signed_at: new Date().toISOString() };
-  const upd = (v: Record<string, unknown>) => supabase.from('poec_conventions').update(v).eq('program_id', programId).in('id', ids).is('cf_signed_at', null);
-  // Cachet CF Réseaux (migration 83) : sans la migration, signé sans le cachet.
-  let { error } = await upd(validStamp(stamp) ? { ...base, cf_stamp: stamp } : base);
+  const base = { cf_signature: sigOk ? signature : null, cf_signer: signer.trim().slice(0, 120) || null, cf_signed_at: new Date().toISOString() };
+  const upd = (v: Record<string, unknown>) => {
+    const q = supabase.from('poec_conventions').update(v).eq('program_id', programId).in('id', ids);
+    return replace ? q : q.is('cf_signed_at', null);
+  };
+  // Cachet CF Réseaux (migration 83) : sans la migration, signé sans le cachet (une signature est alors nécessaire).
+  if (!sigOk && stampOk) {
+    const { error: e0 } = await upd({ ...base, cf_stamp: stamp });
+    if (e0) return /cf_stamp|schema cache/i.test(e0.message) ? { ok: false, error: 'Cachet seul : exécute d’abord la migration 83 (supabase/migration_phase83.sql) dans Supabase.' } : dbError(e0);
+    refresh(programId);
+    return { ok: true };
+  }
+  let { error } = await upd(stampOk ? { ...base, cf_stamp: stamp } : { ...base, cf_stamp: null });
+  if (error && /cf_stamp|schema cache/i.test(error.message)) ({ error } = await upd(base));
   if (error && /cf_stamp|schema cache/i.test(error.message)) ({ error } = await upd(base));
   if (error) return dbError(error);
   refresh(programId);

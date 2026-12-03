@@ -271,7 +271,8 @@ async function drawConvention(doc: PDFDocument, b: Brand, input: ConventionInput
   p3.drawText('Signature :', { x: bx.x + 13.5, y: 613.7, size: 9.5, font: b.bold, color: C.night });
   // Avec un cachet : signature à gauche, cachet à droite.
   drawSig(p3, cfSig, bx.x + 18, 605, cfStamp ? boxW / 2 - 24 : boxW - 36, 120);
-  drawSig(p3, cfStamp, bx.x + boxW / 2 + 4, 610, boxW / 2 - 18, 110);
+  // Cachet seul (sans signature) : à la place de la signature.
+  drawSig(p3, cfStamp, cfSig ? bx.x + boxW / 2 + 4 : bx.x + 18, 610, cfSig ? boxW / 2 - 18 : boxW / 2, 110);
   // Entreprise
   bx = boxes[1];
   y = field(p3, b, 'Nom', c.company_signer || c.company_rep, bx.x + 13.5, 664.7, right(bx));

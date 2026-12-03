@@ -14,16 +14,16 @@ export type SignStampHandle = { get: () => { signature: string | null; stamp: st
  */
 export const SignWithStamp = forwardRef<
   SignStampHandle,
-  { height?: number; onReady?: (ready: boolean) => void; stampLabel?: string; defaultStamp?: string | null; withStamp?: boolean }
->(function SignWithStamp({ height = 180, onReady, stampLabel = 'Tampon de l’entreprise', defaultStamp = null, withStamp = true }, ref) {
+  { height?: number; onReady?: (ready: boolean) => void; stampLabel?: string; defaultStamp?: string | null; withStamp?: boolean; allowStampOnly?: boolean }
+>(function SignWithStamp({ height = 180, onReady, stampLabel = 'Tampon de l’entreprise', defaultStamp = null, withStamp = true, allowStampOnly = false }, ref) {
   const pad = useRef<SignaturePadHandle>(null);
-  const [mode, setMode] = useState<'draw' | 'image'>('draw');
+  const [mode, setMode] = useState<'draw' | 'image' | 'stamp'>('draw');
   const [sigImg, setSigImg] = useState<string | null>(null);
   const [stamp, setStamp] = useState<string | null>(defaultStamp);
   const [error, setError] = useState<string | null>(null);
 
   useImperativeHandle(ref, () => ({
-    get: () => ({ signature: mode === 'image' ? sigImg : pad.current?.toDataURL() || null, stamp: withStamp ? stamp : null }),
+    get: () => ({ signature: mode === 'stamp' ? null : mode === 'image' ? sigImg : pad.current?.toDataURL() || null, stamp: withStamp ? stamp : null }),
   }));
 
   const pick = async (file: File | undefined, kind: 'sig' | 'stamp') => {
@@ -34,7 +34,10 @@ export const SignWithStamp = forwardRef<
       if (kind === 'sig') {
         setSigImg(png);
         onReady?.(true);
-      } else setStamp(png);
+      } else {
+        setStamp(png);
+        if (mode === 'stamp') onReady?.(true);
+      }
     } catch (e: any) {
       setError(e?.message || 'Image illisible.');
     }
@@ -49,9 +52,16 @@ export const SignWithStamp = forwardRef<
         <button type="button" role="tab" aria-selected={mode === 'image'} className={mode === 'image' ? 'on' : ''} onClick={() => { setMode('image'); onReady?.(Boolean(sigImg)); }}>
           <ImageUp size={14} aria-hidden /> Importer une signature (image)
         </button>
+        {allowStampOnly && withStamp && (
+          <button type="button" role="tab" aria-selected={mode === 'stamp'} className={mode === 'stamp' ? 'on' : ''} onClick={() => { setMode('stamp'); onReady?.(Boolean(stamp)); }}>
+            <Stamp size={14} aria-hidden /> Cachet seul
+          </button>
+        )}
       </div>
 
-      {mode === 'draw' ? (
+      {mode === 'stamp' ? (
+        <p className="hint sign-stamp-only">Seul le cachet ci-dessous sera apposé, sans signature.</p>
+      ) : mode === 'draw' ? (
         <SignaturePad ref={pad} height={height} onChange={(empty) => onReady?.(!empty)} />
       ) : (
         <label className="sign-drop">
@@ -72,7 +82,7 @@ export const SignWithStamp = forwardRef<
           <span className="stamp-preview">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={stamp} alt="Tampon" />
-            <button type="button" className="small ghost" onClick={() => setStamp(null)}>
+            <button type="button" className="small ghost" onClick={() => { setStamp(null); if (mode === 'stamp') onReady?.(false); }}>
               <X size={13} aria-hidden /> Retirer
             </button>
           </span>
