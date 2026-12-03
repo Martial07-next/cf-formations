@@ -1571,8 +1571,9 @@ export async function digiformaInstructorLinks(dfId: string): Promise<{ availabl
   };
   const inner = ['instructor', 'trainer', 'user', 'person'].find((n) => (f[it] || []).includes(n) && !(f[`${it}#leaf`] || []).includes(n));
   const jt = inner ? f[`${it}.${inner}#type`]?.[0] || null : null;
-  const urlOn = pick(f[`${it}#leaf`], URL_FIELDS);
-  const urlIn = !urlOn && jt ? pick(f[`${jt}#leaf`], URL_FIELDS) : null;
+  const urlLike = (t: string | null) => (t ? pick(f[`${t}#leaf`], URL_FIELDS) || (f[`${t}#leaf`] || []).find((x) => /extranet.*(url|link)|access.*(url|link)/i.test(x)) || null : null);
+  const urlOn = urlLike(it);
+  const urlIn = !urlOn && jt ? urlLike(jt) : null;
   if (!urlOn && !urlIn) return { available: false, links: [], why: `aucun lien sur ${it}${jt ? ` / ${jt}` : ''}` };
   const direct = who(it);
   const nested = jt ? who(jt) : '';
@@ -1591,4 +1592,29 @@ export async function digiformaInstructorLinks(dfId: string): Promise<{ availabl
     if (url && /^https?:\/\//i.test(url) && (name || email)) links.push({ name, email, url });
   }
   return { available: true, links };
+}
+
+
+/** Diagnostic : champs « lien » du schéma et intervenants renvoyés pour une session. */
+export async function digiformaInstructorDebug(dfId: string): Promise<string> {
+  const f = await schemaFields();
+  const out: string[] = [];
+  const sessT = f.TrainingSession ? 'TrainingSession' : 'Session';
+  const insF = pick(f[sessT], ['trainingSessionInstructors', 'instructors', 'trainers']);
+  const it = insF ? f[`${sessT}.${insF}#type`]?.[0] || null : null;
+  out.push(`Champ intervenants : ${sessT}.${insF || '?'} → ${it || '?'}`);
+  for (const t of [it, 'Instructor', 'TrainingSessionInstructor'].filter((x, i, a): x is string => Boolean(x) && a.indexOf(x) === i)) {
+    if (f[t]) out.push(`${t} : ${(f[t] || []).join(', ')}`);
+  }
+  const urlish = Object.keys(f)
+    .filter((k) => k.endsWith('#leaf'))
+    .flatMap((k) => (f[k] || []).filter((x) => /url|link|extranet/i.test(x)).map((x) => `${k.slice(0, -5)}.${x}`));
+  out.push(`Champs lien du schéma : ${urlish.join(', ') || '(aucun)'}`);
+  try {
+    const r = await digiformaInstructorLinks(dfId);
+    out.push(r.available ? `Intervenants avec lien : ${r.links.map((l) => `${l.name || '?'} <${l.email || '-'}> ${l.url}`).join(' ; ') || '(aucun)'}` : `Lien intervenant indisponible : ${r.why || '?'}`);
+  } catch (e: any) {
+    out.push(`Lecture des intervenants : ERREUR ${e?.message || e}`);
+  }
+  return out.join('\n');
 }

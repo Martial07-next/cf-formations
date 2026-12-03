@@ -190,6 +190,9 @@ export async function refreshSessionFromDigiforma(
     return { ok: false, error: `Digiforma : ${e?.message || 'lecture impossible'}` };
   }
   const found = [...people.values()];
+  // Lien « Accès formateur » de l'intervenant, s'il manque.
+  const { autoTrainerLink } = await import('@/lib/trainer-link');
+  await autoTrainerLink(supabase, sessionId);
   revalidatePath(`/sessions/${sessionId}`);
   revalidatePath('/');
   return {
@@ -287,6 +290,14 @@ export async function digiformaDiagnostic(sessionId: string): Promise<Result<{ t
   for (const id of dfIds) {
     const { data: rows } = await supabase.from('digiforma_modules').select('key, name, start_at, end_at, placed_session_id, trainees, df_days').eq('df_session_id', id);
     lines.push(`\nModules Digiforma enregistrés (${id}) : ${((rows as any[]) || []).map((r) => `${r.name} ${String(r.start_at).slice(0, 10)}→${String(r.end_at).slice(0, 10)} ${((r.trainees as any[]) || []).length} stag. ${r.placed_session_id === sessionId ? '[cette session]' : r.placed_session_id ? '[autre session]' : '[à placer]'}`).join(' ; ') || '(aucun)'}`);
+    try {
+      const { digiformaInstructorDebug } = await import('@/lib/digiforma');
+      const { data: tr } = await supabase.from('sessions').select('trainers(full_name, email)').eq('id', sessionId).maybeSingle();
+      const t = Array.isArray((tr as any)?.trainers) ? (tr as any).trainers[0] : (tr as any)?.trainers;
+      lines.push(`\n— Lien de l'intervenant —\nFormateur plateforme : ${t?.full_name || '(aucun)'} <${t?.email || '-'}>\n${await digiformaInstructorDebug(id)}`);
+    } catch (e: any) {
+      lines.push(`Lien intervenant : ERREUR ${e?.message || e}`);
+    }
     try {
       lines.push(await digiformaDebugSession(id));
     } catch (e: any) {
