@@ -120,9 +120,9 @@ function timeOf(iso: string): string {
 export function dayIsInRange(dayIso: string, startAt: string, endAt: string): boolean {
   const startDay = startAt.slice(0, 10);
   const endDay = endAt.slice(0, 10);
-  // Week-end : jamais de session (une formation du samedi est un évènement).
+  // Week-end : pas de session, sauf un samedi où elle commence ou finit (formation du samedi, ex. placée depuis Digiforma).
   const wd = new Date(dayIso.slice(0, 10) + 'T00:00:00Z').getUTCDay();
-  if (wd === 0 || wd === 6) return false;
+  if (wd === 0 || (wd === 6 && dayIso.slice(0, 10) !== startDay && dayIso.slice(0, 10) !== endDay)) return false;
   // Jour férié non travaillé : pas de formation ce jour-là (session décalée).
   return dayIso >= startDay && dayIso <= endDay && !isClosedHoliday(dayIso);
 }
@@ -197,10 +197,19 @@ export function daysBetween(startAt: string, endAt: string): string[] {
  * ni les jours fériés non travaillés (décision de la direction dans CF Congés).
  */
 export function weekdaysBetween(startAt: string, endAt: string): string[] {
+  const first = startAt.slice(0, 10);
+  const last = endAt.slice(0, 10);
   return daysBetween(startAt, endAt).filter((iso) => {
     const weekday = new Date(iso + 'T00:00:00Z').getUTCDay();
-    return weekday !== 0 && weekday !== 6 && !isClosedHoliday(iso);
+    // Samedi compté seulement s'il ouvre ou ferme la session (formation du samedi).
+    const saturdayOk = weekday === 6 && (iso === first || iso === last);
+    return weekday !== 0 && (weekday !== 6 || saturdayOk) && !isClosedHoliday(iso);
   });
+}
+
+/** Une session a lieu l'un de ces samedis (elle y commence ou y finit). */
+export function hasSaturdaySession(saturdays: string[], sessions: { start_at: string; end_at: string }[]): boolean {
+  return sessions.some((x) => saturdays.some((d) => (x.start_at.slice(0, 10) === d || x.end_at.slice(0, 10) === d) && !isClosedHoliday(d)));
 }
 
 /**

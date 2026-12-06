@@ -46,4 +46,5 @@ module.exports = [
 ['le lien de l intervenant digiforma s ajoute tout seul ?', 'df-trainer-link'],
 ['lien formateur automatique', 'df-trainer-link'],
 ['placer une session digiforma en intra', 'pl-intra'],
+['session digiforma placee le samedi n apparait pas', 'pl-saturday'],
 ];

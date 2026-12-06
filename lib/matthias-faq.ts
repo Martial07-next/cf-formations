@@ -191,10 +191,10 @@ Session **Digiforma** en INTRA : **« Placer »** > Salle **« INTRA : chez le c
   {
     id: 'pl-saturday',
     q: 'Une formation le samedi, comment ça s’affiche ?',
-    keys: ['samedi', 'week end', 'weekend', 'dimanche'],
-    a: `Les sessions **sautent toujours le week-end** (une session sur deux semaines ne compte pas les samedis).
+    keys: ['samedi', 'le samedi', 'placee le samedi', 'session samedi', 'week end', 'weekend', 'dimanche'],
+    a: `Les sessions **sautent le week-end** (une session sur deux semaines ne compte pas les samedis), **sauf un samedi où la session commence ou finit** (ex. session Digiforma placée un samedi, ou vendredi + samedi) : la **colonne Samedi** apparaît alors cette semaine-là.
 
-Une formation un **samedi** se crée comme un **évènement** (bouton « Évènement » > « Nouvel évènement ») à cette date. La **colonne Samedi** n'apparaît sur le planning (semaine et mois) **que s'il y a un évènement ce samedi-là**.`,
+Une formation un **samedi** se crée comme un **évènement** (bouton « Évènement » > « Nouvel évènement ») à cette date. La **colonne Samedi** n'apparaît sur le planning (semaine et mois) que s'il y a une session ou un évènement ce samedi-là.`,
   },
   {
     id: 'pl-holiday',

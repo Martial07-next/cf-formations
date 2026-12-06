@@ -29,6 +29,7 @@ import {
   isoDate,
   weekDayRows,
   hasSaturdayEvent,
+  hasSaturdaySession,
   weekRangeLabel,
   monthWeekGrid,
   monthLabel,
@@ -618,9 +619,11 @@ export function Planning({
 
 
   // Samedi : affiché seulement si un évènement (formation du samedi) y est programmé.
-  const weekSaturday = view === 'week' && hasSaturdayEvent([isoDate(addDays(monday, 5))], events);
-  const monthSaturday =
-    view === 'month' && hasSaturdayEvent(monthWeekGrid(monthAnchor).map((w) => isoDate(addDays(w[0], 5))), events);
+  // Samedi aussi si une session y commence ou y finit (formation du samedi placée depuis Digiforma).
+  const weekSats = [isoDate(addDays(monday, 5))];
+  const monthSats = monthWeekGrid(monthAnchor).map((w) => isoDate(addDays(w[0], 5)));
+  const weekSaturday = view === 'week' && (hasSaturdayEvent(weekSats, events) || hasSaturdaySession(weekSats, shown));
+  const monthSaturday = view === 'month' && (hasSaturdayEvent(monthSats, events) || hasSaturdaySession(monthSats, shown));
   const dayRows =
     view === 'day' ? [{ iso: dayIso, full: fullDateLabel(dayAnchor), short: '', dateLabel: '' }] : weekDayRows(monday, weekSaturday);
   const weeks = view === 'month' ? monthWeekGrid(monthAnchor, monthSaturday) : [];
