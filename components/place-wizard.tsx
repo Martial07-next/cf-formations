@@ -94,6 +94,9 @@ export function PlaceWizard({
   const [nameMode, setNameMode] = useState<'digiforma' | 'catalogue' | 'autre'>('digiforma');
   const [customName, setCustomName] = useState(item.title);
   const [roomId, setRoomId] = useState(item.roomId || '');
+  const INTRA = '__intra__';
+  const [intraName, setIntraName] = useState('');
+  const [intraAddress, setIntraAddress] = useState('');
   const [trainerId, setTrainerId] = useState(item.trainerId || '');
   const [programId, setProgramId] = useState(item.program?.id || '');
   const title = nameMode === 'catalogue' && tpl ? tpl.title : nameMode === 'autre' ? customName.trim() || item.title : item.title;
@@ -140,7 +143,7 @@ export function PlaceWizard({
     setBusy(true);
     setError(null);
     const { placeDigiformaModule } = await import('@/app/digiforma/actions');
-    const r = await placeDigiformaModule(item.id, tplId || null, programId || null, { roomId: roomId || null, trainerId: trainerId || null }, { title, settings: diff as Record<string, unknown> });
+    const r = await placeDigiformaModule(item.id, tplId || null, programId || null, { roomId: roomId === INTRA ? null : roomId || null, trainerId: trainerId || null, intra: roomId === INTRA ? { name: intraName, address: intraAddress || null } : null }, { title, settings: diff as Record<string, unknown> });
     setBusy(false);
     if (!r.ok) return setError(r.error);
     const warn = [r.warning, r.settingsWarning].filter(Boolean).join(' · ');
@@ -264,8 +267,21 @@ export function PlaceWizard({
                   <select className="input" value={roomId} onChange={(e) => setRoomId(e.target.value)}>
                     <option value="">À affecter (choisir plus tard)</option>
                     {rooms.map((r) => <option key={r.id} value={r.id}>{r.name}{r.id === item.roomId ? ' (Digiforma)' : ''}</option>)}
+                    <option value={INTRA}>INTRA : chez le client (formation extérieure)</option>
                   </select>
                 </label>
+                {roomId === INTRA && (
+                  <>
+                    <label>
+                      Entreprise / lieu INTRA
+                      <input className="input" value={intraName} onChange={(e) => setIntraName(e.target.value)} placeholder="Ex. DUEZ SAS" autoFocus />
+                    </label>
+                    <label>
+                      Adresse <small className="hint">(facultatif)</small>
+                      <input className="input" value={intraAddress} onChange={(e) => setIntraAddress(e.target.value)} placeholder="Adresse de la formation" />
+                    </label>
+                  </>
+                )}
                 <label>
                   Formateur
                   <select className="input" value={trainerId} onChange={(e) => setTrainerId(e.target.value)}>
@@ -368,7 +384,7 @@ export function PlaceWizard({
                 <dt>Dates</dt>
                 <dd>{d2(item.start_at)}{item.start_at.slice(0, 10) !== item.end_at.slice(0, 10) ? ` → ${d2(item.end_at)}` : ''}</dd>
                 <dt>Salle</dt>
-                <dd>{rooms.find((r) => r.id === roomId)?.name || 'À affecter'}</dd>
+                <dd>{roomId === INTRA ? `INTRA · ${intraName.trim() || 'entreprise à indiquer'}` : rooms.find((r) => r.id === roomId)?.name || 'À affecter'}</dd>
                 <dt>Formateur</dt>
                 <dd>{trainers.find((t) => t.id === trainerId)?.name || 'À choisir plus tard'}</dd>
                 {programs.length > 0 && (
@@ -411,7 +427,7 @@ export function PlaceWizard({
               Suivant <ChevronRight size={14} aria-hidden />
             </button>
           ) : (
-            <button type="button" className="primary" onClick={place} disabled={busy || Boolean(warning)}>
+            <button type="button" className="primary" onClick={place} disabled={busy || Boolean(warning) || (roomId === INTRA && !intraName.trim())}>
               {busy ? <><Loader2 size={14} className="spin" aria-hidden /> Création…</> : <>Placer la session <ChevronRight size={14} aria-hidden /></>}
             </button>
           )}

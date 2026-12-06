@@ -18,7 +18,7 @@ export async function placeDigiformaModule(
   key: string,
   templateId: string | null = null,
   programId: string | null = null,
-  choice?: { roomId: string | null; trainerId: string | null },
+  choice?: { roomId: string | null; trainerId: string | null; intra?: { name: string; address: string | null } | null },
   /** Assistant « Placer » : nom de la session et réglages (enregistrés pour cette session seulement). */
   extra?: { title?: string | null; settings?: Record<string, unknown> | null }
 ): Promise<Result<{ sessionId: string; warning?: string; settingsWarning?: string; linkAdded?: boolean }>> {
@@ -28,6 +28,9 @@ export async function placeDigiformaModule(
   if (error) return { ok: false, error: 'Exécute d’abord la migration 57 (supabase/migration_phase57.sql) dans Supabase.' };
   if (!m) return { ok: false, error: 'Module introuvable : relance la synchronisation Digiforma.' };
   const prog = programId || (m as any).program_id || null;
+  // INTRA (chez le client) : lieu propre à cette formation, comme « Formation extérieure (INTRA) ».
+  const intraName = String(choice?.intra?.name || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+  if (choice?.intra && !intraName) return { ok: false, error: 'Indique l’entreprise (ou le lieu) de la formation INTRA.' };
   // Salle / formateur choisis : vérifiés AVANT de créer (salle prise, formateur déjà sur une autre session, absent…).
   if (choice && (choice.roomId || choice.trainerId)) {
     const { groupOf } = await import('@/lib/digiforma-place');
@@ -36,10 +39,19 @@ export async function placeDigiformaModule(
     const startAt = rows.map((x) => x.start_at).sort()[0];
     const endAt = rows.map((x) => x.end_at).sort().reverse()[0];
     const { data: holding } = await supabase.from('rooms').select('id').eq('is_holding', true).maybeSingle();
-    const clash = await findSessionConflict(supabase, { room_id: choice.roomId || (holding as any)?.id, trainer_id: choice.trainerId || null, start_at: startAt, end_at: endAt });
+    const clash = await findSessionConflict(supabase, { room_id: intraName ? (holding as any)?.id : choice.roomId || (holding as any)?.id, trainer_id: choice.trainerId || null, start_at: startAt, end_at: endAt });
     if (clash) return { ok: false, error: clash };
   }
-  const r = await placeModuleRow(supabase, m, templateId, prog, undefined, choice);
+  let intraRoom: string | null = null;
+  if (intraName) {
+    const address = String(choice?.intra?.address || '').trim().slice(0, 240) || null;
+    const { data: room, error: re } = await supabase.from('rooms').insert({ name: intraName, location: address, capacity: 12, status: 'exterieur', is_holding: false }).select('id').single();
+    if (re || !room) return { ok: false, error: /rooms_status_check|status/i.test(re?.message || '') ? 'Exécute d’abord la migration 44 (supabase/migration_phase44.sql) dans Supabase.' : re?.message || 'Lieu INTRA impossible à créer.' };
+    intraRoom = (room as any).id;
+  }
+  const placeChoice = choice ? { roomId: intraRoom || choice.roomId, trainerId: choice.trainerId } : undefined;
+  const r = await placeModuleRow(supabase, m, templateId, prog, undefined, placeChoice);
+  if (!r.ok && intraRoom) await supabase.from('rooms').delete().eq('id', intraRoom);
   // Parcours choisi : retenu pour tous les modules de cette session Digiforma (semaines suivantes, stages).
   if (r.ok && prog) await supabase.from('digiforma_modules').update({ program_id: prog }).eq('df_session_id', (m as any).df_session_id);
   if (!r.ok) return r;

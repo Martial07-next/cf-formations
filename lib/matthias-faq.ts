@@ -184,7 +184,9 @@ Bouton **« Évènement »** du planning > **« Nouvel évènement »** : type, 
     bureau: true,
     a: `Création : bouton **« Évènement »** du planning > **« Formation extérieure (INTRA) »** (« le formateur part en entreprise ») : entreprise, adresse, dates, formateur, stagiaires.
 
-Sur le planning, elle a **sa propre colonne « INTRA · nom de l'entreprise »**, seulement les semaines où elle a lieu. C'est une vraie session : même dossier et mêmes documents qu'en centre. Les stagiaires connus de l'entreprise sont proposés en priorité.`,
+Sur le planning, elle a **sa propre colonne « INTRA · nom de l'entreprise »**, seulement les semaines où elle a lieu. C'est une vraie session : même dossier et mêmes documents qu'en centre. Les stagiaires connus de l'entreprise sont proposés en priorité.
+
+Session **Digiforma** en INTRA : **« Placer »** > Salle **« INTRA : chez le client »**, puis l'entreprise et l'adresse.`,
   },
   {
     id: 'pl-saturday',

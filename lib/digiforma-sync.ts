@@ -83,7 +83,7 @@ export async function runDigiformaSync(supabase: SupabaseClient, budgetMs = 40_0
     todo.push({ id: s.id, name: s.name, startAt: s.startAt, endAt: s.endAt });
   }
   /** Créneaux d'une session → modules à venir (salle) et semaines de stage. */
-  const splitModules = (c: { id: string; startAt: string | null; endAt: string | null }, mods: { modules: { key: string; name: string | null; start: string; end: string; startTime: string | null; endTime: string | null; slotIds?: string[]; offsite?: boolean; remote?: boolean; room?: string | null; trainers?: Person[]; days?: string[]; dayTimes?: DayTime[] }[] }) => {
+  const splitModules = (c: { id: string; name?: string | null; startAt: string | null; endAt: string | null }, mods: { modules: { key: string; name: string | null; start: string; end: string; startTime: string | null; endTime: string | null; slotIds?: string[]; offsite?: boolean; remote?: boolean; room?: string | null; trainers?: Person[]; days?: string[]; dayTimes?: DayTime[] }[] }) => {
     const raw: Mod[] = mods.modules.length
       ? mods.modules.map((m) => ({ key: `${c.id}:${m.key}`, name: m.name, start_at: toWallClock(m.start, m.startTime, '08:00'), end_at: toWallClock(m.end || m.start, m.endTime, '16:00'), whole: false, slotIds: m.slotIds || [], offsite: Boolean(m.offsite), remote: Boolean(m.remote), room: m.room ?? null, trainers: m.trainers || [], days: m.days, dayTimes: m.dayTimes }))
       : c.startAt && c.endAt && new Date(c.endAt.slice(0, 10)).getTime() - new Date(c.startAt.slice(0, 10)).getTime() <= 6 * 86400000
@@ -92,7 +92,10 @@ export async function runDigiformaSync(supabase: SupabaseClient, budgetMs = 40_0
     const inRange = (m: { start_at: string; end_at: string }) => m.end_at.slice(0, 10) >= today && m.start_at.slice(0, 10) <= horizon && m.end_at >= m.start_at;
     // Stage / période en entreprise : un évènement du parcours (période de stage), pas un module en salle.
     // (nom « stage… », ou sous-session Digiforma « pas de stagiaire en salle » / modalité entreprise).
-    const isStage = (m: { name: string | null; offsite?: boolean }) => isCompanyPeriod(m.name || '') || Boolean(m.offsite);
+    // « En entreprise » sur Digiforma : période de stage seulement dans un parcours ; ailleurs c'est une formation INTRA (chez le client), à placer.
+    const longSpan = c.startAt && c.endAt ? new Date(c.endAt.slice(0, 10)).getTime() - new Date(c.startAt.slice(0, 10)).getTime() > 28 * 86400000 : false;
+    const parcours = longSpan || /geiq|poec|parcours|alternance|contrat pro|professionnalisation|apprentissage/i.test(c.name || '');
+    const isStage = (m: { name: string | null; offsite?: boolean }) => isCompanyPeriod(m.name || '') || (parcours && Boolean(m.offsite));
     const stageBlocks = raw.filter((m) => isStage(m) && inRange(m));
     // Vacances, fermeture, absence, distanciel… : rien à placer en salle.
     const notStage = raw.filter((m) => !isStage(m) && !isOffPeriod(m.name || '') && !m.remote);
