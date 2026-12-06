@@ -35,10 +35,20 @@ async function notQualified(supabase: Awaited<ReturnType<typeof createClient>>, 
 export async function updateSessionDetails(sessionId: string, formData: FormData): Promise<ActionResult> {
   // Seuls le bureau administratif et l'administrateur modifient une session.
   if (!(await requireManager())) return FORBIDDEN;
+  const supabase = await createClient();
+  // INTRA choisi : lieu extérieur créé, retiré si la modification est refusée.
+  const { intraRoomFrom } = await import('@/lib/session-form');
+  const intra = await intraRoomFrom(supabase, formData);
+  if (!intra.ok) return intra;
+  const res = await updateSessionDetailsInner(sessionId, formData, supabase);
+  if (!res.ok && intra.roomId) await supabase.from('rooms').delete().eq('id', intra.roomId);
+  return res;
+}
+
+async function updateSessionDetailsInner(sessionId: string, formData: FormData, supabase: Awaited<ReturnType<typeof createClient>>): Promise<ActionResult> {
   const parsed = parseSessionForm(formData);
   if (!parsed.ok) return parsed;
 
-  const supabase = await createClient();
   // Nouveau formateur : il doit être habilité pour la formation.
   if (parsed.value.trainer_id) {
     const { data: cur } = await supabase.from('sessions').select('trainer_id').eq('id', sessionId).maybeSingle();

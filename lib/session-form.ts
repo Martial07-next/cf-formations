@@ -194,3 +194,19 @@ export async function roomBusyDays(supabase: SupabaseClient, roomId: string, day
   }
   return out;
 }
+
+/**
+ * « INTRA : chez le client » choisi dans la liste des salles : crée le lieu
+ * extérieur (entreprise + adresse, migration 44) et le met dans room_id.
+ */
+export async function intraRoomFrom(supabase: any, formData: FormData): Promise<{ ok: true; roomId: string | null } | { ok: false; error: string }> {
+  if (String(formData.get('room_id') || '') !== '__intra__') return { ok: true, roomId: null };
+  const name = String(formData.get('ext_name') || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+  const address = String(formData.get('ext_address') || '').trim().slice(0, 240) || null;
+  if (!name) return { ok: false, error: 'Indique l’entreprise ou le lieu de la formation INTRA.' };
+  const capacity = Math.max(1, Number(formData.get('max_trainees')) || 12);
+  const { data: room, error } = await supabase.from('rooms').insert({ name, location: address, capacity, status: 'exterieur', is_holding: false }).select('id').single();
+  if (error || !room) return { ok: false, error: /rooms_status_check|status/i.test(error?.message || '') ? 'Exécute d’abord la migration 44 (supabase/migration_phase44.sql) dans Supabase.' : error?.message || 'Lieu INTRA impossible à créer.' };
+  formData.set('room_id', room.id);
+  return { ok: true, roomId: room.id };
+}

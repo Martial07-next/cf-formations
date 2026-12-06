@@ -20,6 +20,11 @@ function refresh() {
 
 export async function createSession(formData: FormData): Promise<ActionResult> {
   if (!(await requireManager())) return FORBIDDEN;
+  // « INTRA : chez le client » choisi dans la liste des salles : comme une formation extérieure.
+  if (String(formData.get('room_id') || '') === '__intra__') {
+    formData.delete('room_id');
+    return createExternalSession(formData);
+  }
   const parsed = parseSessionForm(formData);
   if (!parsed.ok) return parsed;
 

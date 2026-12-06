@@ -312,7 +312,7 @@ export function SessionForm({
           </label>
         </div>
 
-        {external && (
+        {(external || roomId === '__intra__') && (
           <div className="form-row">
             <label>
               Entreprise / lieu de la formation *
@@ -371,11 +371,10 @@ export function SessionForm({
               {holdingRooms.map((r) => (
                 <option key={r.id} value={r.id}>{r.name}</option>
               ))}
-              {externalRooms.length > 0 && (
-                <optgroup label="Formation extérieure">
-                  {externalRooms.map((r) => <option key={r.id} value={r.id}>Extérieur · {r.name}</option>)}
-                </optgroup>
-              )}
+              <optgroup label="Formation extérieure">
+                {externalRooms.map((r) => <option key={r.id} value={r.id}>Extérieur · {r.name}</option>)}
+                <option value="__intra__">INTRA : chez le client (nouveau lieu)…</option>
+              </optgroup>
             </select>
           </label>
           )}
