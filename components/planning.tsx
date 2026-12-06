@@ -385,7 +385,23 @@ export function Planning({
   // Formations extérieures (INTRA, migration 44) : une colonne par formation,
   // seulement sur la période où elle a lieu.
   const isExternal = (r: Room) => r.status === 'exterieur';
-  const externalWithSessions = rooms.filter((r) => isExternal(r) && shown.some((s) => s.room_id === r.id));
+  // Même entreprise écrite pareil (accents, majuscules, espaces ignorés) : une seule colonne INTRA.
+  const intraKey = (r: Room) => r.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const intraCol = new Map<string, string>();
+  const externalWithSessions: Room[] = [];
+  {
+    const firstOfKey = new Map<string, Room>();
+    for (const r of rooms.filter((x) => isExternal(x) && shown.some((s) => s.room_id === x.id))) {
+      const k = intraKey(r);
+      const head = firstOfKey.get(k);
+      if (head) intraCol.set(r.id, head.id);
+      else {
+        firstOfKey.set(k, r);
+        externalWithSessions.push(r);
+      }
+    }
+  }
+  const colOf = (roomId: string) => intraCol.get(roomId) || roomId;
   const gridRooms = [...holdingWithSessions, ...rooms.filter((r) => !r.is_holding && !isExternal(r)), ...externalWithSessions];
 
   // La grille tient toujours dans la largeur de l'écran (pas de défilement) :
@@ -686,7 +702,7 @@ export function Planning({
 
   // Toutes les sessions de la case (même filtrées) : sert à savoir si le créneau est déjà pris.
   function cellSessions(dIso: string, roomId: string) {
-    return shown.filter((s) => s.room_id === roomId && dayIsInRange(dIso, s.start_at, s.end_at) && !isOffDay(dayOverrides[s.id], dIso));
+    return shown.filter((s) => colOf(s.room_id) === roomId && dayIsInRange(dIso, s.start_at, s.end_at) && !isOffDay(dayOverrides[s.id], dIso));
   }
   // Sessions et évènements de la case, dans l'ordre des horaires.
   function cellItems(dIso: string, roomId: string) {
