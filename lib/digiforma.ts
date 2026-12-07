@@ -1402,6 +1402,7 @@ export async function digiformaSessionProgress(dfId: string, from: string, to: s
       if (/\b(afternoon|apres|apres midi|aprem|pm|second)\b/.test(t)) return 'apres-midi';
       return null;
     };
+    const merged = new Map<string, { day: string; half: 'matin' | 'apres-midi'; expected: Set<string>; signed: Set<string>; trainer: boolean | null; current: boolean; withSigs: boolean }>();
     for (const sl of data?.s?.sl || []) {
       const day = String(sl.startDate || '').slice(0, 10);
       if (!day || day < from || day > to) continue;
@@ -1467,17 +1468,21 @@ export async function digiformaSessionProgress(dfId: string, from: string, to: s
         });
         const signed = new Set(mine.filter((r) => !isTrainerRec(r, signOnSlot)).map((r) => recTrainee(r, signOnSlot)));
         const trainerSigned = signOnSlot.instructor ? mine.some((r) => isTrainerRec(r, signOnSlot)) : null;
-        const missing = expected.filter((id) => !signed.has(id)).map((id) => nameOf.get(id) || 'Stagiaire');
-        halves.push({
-          day,
-          half: part.half,
-          expected: expected.length,
-          signed: expected.length - missing.length,
-          missing,
-          trainerSigned,
-          current: `${day}T${part.end}` > nowKey,
-        });
+        // Plusieurs créneaux pour la même demi-journée (sous-sessions, créneau en double) : fusionnés.
+        const k = `${day}|${part.half}`;
+        const acc = merged.get(k) || { day, half: part.half, expected: new Set<string>(), signed: new Set<string>(), trainer: null as boolean | null, current: false, withSigs: false };
+        // Créneau vide en double (aucune signature, aucun stagiaire prévu dessus) : n'ajoute pas d'attendus.
+        if (planned?.length || recs.length || !merged.has(k)) for (const id of expected) acc.expected.add(id);
+        for (const id of signed) acc.signed.add(id);
+        if (trainerSigned !== null) acc.trainer = Boolean(acc.trainer) || trainerSigned;
+        acc.current = acc.current || `${day}T${part.end}` > nowKey;
+        merged.set(k, acc);
       }
+    }
+    for (const a of merged.values()) {
+      const exp = [...a.expected];
+      const missing = exp.filter((id) => !a.signed.has(id)).map((id) => nameOf.get(id) || 'Stagiaire');
+      halves.push({ day: a.day, half: a.half, expected: exp.length, signed: exp.length - missing.length, missing, trainerSigned: a.trainer, current: a.current });
     }
   }
   let satisfaction: DigiformaProgress['satisfaction'] = null;
