@@ -306,6 +306,12 @@ export async function digiformaDiagnostic(sessionId: string): Promise<Result<{ t
       const { digiformaInstructorDebug } = await import('@/lib/digiforma');
       const { data: tr } = await supabase.from('sessions').select('trainers(full_name, email)').eq('id', sessionId).maybeSingle();
       const t = Array.isArray((tr as any)?.trainers) ? (tr as any).trainers[0] : (tr as any)?.trainers;
+      try {
+        const { digiformaSignDebug } = await import('@/lib/digiforma');
+        lines.push(`\n— Émargements (bruts) —\n${await digiformaSignDebug(id, new Date().toISOString().slice(0, 10) <= String((sess as any).end_at).slice(0, 10) ? new Date().toISOString().slice(0, 10) : null)}`);
+      } catch (e: any) {
+        lines.push(`Émargements : ERREUR ${e?.message || e}`);
+      }
       lines.push(`\n— Lien de l'intervenant —\nFormateur plateforme : ${t?.full_name || '(aucun)'} <${t?.email || '-'}>\n${await digiformaInstructorDebug(id)}`);
     } catch (e: any) {
       lines.push(`Lien intervenant : ERREUR ${e?.message || e}`);

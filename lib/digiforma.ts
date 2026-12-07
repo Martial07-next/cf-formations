@@ -1654,3 +1654,31 @@ export async function digiformaInstructorDebug(dfId: string): Promise<string> {
   }
   return out.join('\n');
 }
+
+/** Diagnostic : émargements bruts d'une session (créneaux, signatures, champs), images coupées. */
+export async function digiformaSignDebug(dfId: string, day?: string | null): Promise<string> {
+  const p = await progressShape();
+  const sh = await sessionShape();
+  const out: string[] = [];
+  const slots = p.ms.slots;
+  const sg = p.signOnSlot;
+  out.push(`Créneaux : ${slots ? `${p.sessT}.${slots.field} → ${p.slotT}` : '?'} · champs ${(p.f[p.slotT || ''] || []).join(', ')}`);
+  if (!sg || !slots || !sh.oneField) return [...out, 'Signatures sur les créneaux : introuvables'].join('\n');
+  const leaf = p.f[`${sg.type}#leaf`] || [];
+  out.push(`Signatures : ${p.slotT}.${sg.field} → ${sg.type} · champs ${(p.f[sg.type] || []).join(', ')}`);
+  out.push(`Lu : stagiaire=${sg.ref || sg.refLeaf} fait=${sg.done.join('/') || '-'} type=${sg.kind || '-'} heure=${sg.time || '-'} formateur=${sg.instructor || '-'}`);
+  const refPart = sg.ref ? sg.refSel : '';
+  const data = await digiformaFetch(
+    `query($id: ID!) { s: ${sh.oneField}(id: $id) { id sl: ${slots.field} { id ${slots.start} ${slots.startTime} ${slots.endTime} sg: ${sg.field} { ${leaf.join(' ')} ${refPart} ${sg.instructor ? `${sg.instructor} { id }` : ''} } } } }`,
+    { id: dfId }
+  );
+  const cut = (v: any): any =>
+    typeof v === 'string' ? (v.length > 60 ? `${v.slice(0, 24)}…(${v.length})` : v) : Array.isArray(v) ? v.map(cut) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, cut(x)])) : v;
+  for (const sl of (data?.s?.sl as any[]) || []) {
+    const d = String(sl.startDate || '').slice(0, 10);
+    if (day && d !== day) continue;
+    out.push(`\nCréneau ${sl.id} · ${d} ${sl.startTime || '?'}–${sl.endTime || '?'} · ${(sl.sg || []).length} signature(s)`);
+    for (const r of ((sl.sg as any[]) || []).slice(0, 12)) out.push(JSON.stringify(cut(r)));
+  }
+  return out.join('\n');
+}
