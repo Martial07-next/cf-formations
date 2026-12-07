@@ -11,7 +11,7 @@ import { dossierBadgeLabel, type DossierBadge } from '@/lib/billing';
 import { PHASE_LABEL, dayPhase, type SessionPhase } from '@/lib/session-phase';
 import { createSession } from '@/app/sessions/actions';
 import { markForecastPlaced } from '@/app/previsionnel/actions';
-import { livePlanningProgress } from '@/app/digiforma/actions';
+import { dfLive } from '@/lib/df-live-client';
 import { type FormTemplate, type SessionFormDefaults } from '@/components/session-form';
 import { SessionWizard } from '@/components/session-wizard';
 import { SESSION_STATUSES, SESSION_STATUS_LABEL } from '@/lib/status';
@@ -609,7 +609,7 @@ export function Planning({
     let alive = true;
     const read = async () => {
       if (document.visibilityState !== 'visible') return;
-      const r = await livePlanningProgress(liveIds.split(',')).catch(() => null);
+      const r = await dfLive<{ updated: number }>({ op: 'planning', ids: liveIds.split(',') });
       if (alive && r?.updated) router.refresh();
     };
     const first = setTimeout(read, 4000);

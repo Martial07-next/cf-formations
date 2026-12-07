@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { CheckCircle2, CircleDashed, PenLine, Smile, UserRound } from 'lucide-react';
-import { liveDigiformaProgress } from '@/app/digiforma/actions';
+import { dfLive } from '@/lib/df-live-client';
 import type { DigiformaProgress } from '@/lib/digiforma';
 
 const dayFr = (iso: string) => new Date(iso + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
@@ -35,7 +35,7 @@ export function DfProgress({ sessionId, initial, live }: { sessionId: string; in
     const read = async () => {
       if (document.visibilityState !== 'visible') return;
       setReading(true);
-      const r = await liveDigiformaProgress(sessionId).catch(() => null);
+      const r = await dfLive<{ ok: boolean; progress?: DigiformaProgress | null; checked?: boolean }>({ op: 'session', sessionId });
       if (!alive) return;
       setReading(false);
       if (r?.ok && r.progress) setP(r.progress);

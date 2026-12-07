@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { RefreshCw } from 'lucide-react';
-import { autoSyncDigiforma } from '@/app/digiforma/actions';
+import { dfLive } from '@/lib/df-live-client';
 
 // Une seule demande par chargement de l'application (pas à chaque rendu).
 let started = false;
@@ -25,7 +25,7 @@ export function DigiformaAutoSync({ showStatus }: { showStatus: boolean }) {
       fired = true;
       setBusy(true);
       try {
-        const r = await autoSyncDigiforma();
+        const r = (await dfLive<{ ran: boolean; changed: number }>({ op: 'sync' })) || { ran: false, changed: 0 };
         if (r.changed) router.refresh();
       } catch {
         // réseau coupé, page quittée… : sans effet

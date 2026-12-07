@@ -1165,7 +1165,7 @@ const DONE_LEAF = ['signed', 'isSigned', 'present', 'isPresent', 'signedAt', 'si
 const TRAINEE_TYPES = ['Trainee', 'Student', 'CustomerTrainee', 'Learner', 'Participant'];
 const KIND_LEAF = ['type', 'kind', 'category', 'name', 'title', 'label', 'nature', 'evaluationType'];
 
-type ListShape = { owner: string; field: string; type: string; ref: string | null; refSel: string; refLeaf: string | null; done: string[]; kind: string | null; status: string | null; signer: string | null; presence: boolean; instructor: string | null };
+type ListShape = { owner: string; field: string; type: string; ref: string | null; refSel: string; refLeaf: string | null; done: string[]; kind: string | null; status: string | null; signer: string | null; presence: boolean; instructor: string | null; time?: string | null };
 
 /** Listes d'enregistrements (signatures, questionnaires) portées par un type. */
 function listsOn(f: Record<string, string[]>, owner: string | null, re: RegExp, byType?: RegExp): ListShape[] {
@@ -1207,6 +1207,8 @@ function listsOn(f: Record<string, string[]>, owner: string | null, re: RegExp, 
         kind: pick(tl, KIND_LEAF),
         status: pick(tl, ['status', 'state']),
         signer: pick(tl, ['signerType', 'role', 'signer', 'personType']),
+        // Heure de la signature : dit si elle est du matin ou de l'après-midi.
+        time: pick(tl, ['signedAt', 'signatureDate', 'signedOn', 'insertedAt', 'createdAt', 'date']),
         // Signature du formateur (ex. Signature.trainingSessionInstructor).
         instructor: tf.find((n) => !tl.includes(n) && /instructor|trainer|teacher/i.test(n) && n !== ref) || null,
       };
@@ -1345,7 +1347,7 @@ export async function digiformaSessionProgress(dfId: string, from: string, to: s
     const shp = await sessionShape();
     const slots = p.ms.slots;
     const refSel = (x: ListShape) => (x.ref ? x.refSel : x.refLeaf);
-    const recSel = (x: ListShape) => [refSel(x), ...x.done, x.status, x.kind, x.signer, x.instructor ? `${x.instructor} { id }` : ''].filter(Boolean).join(' ');
+    const recSel = (x: ListShape) => [refSel(x), ...x.done, x.status, x.kind, x.signer, x.time && !x.done.includes(x.time) ? `t_: ${x.time}` : '', x.instructor ? `${x.instructor} { id }` : ''].filter(Boolean).join(' ');
     const slotQ = slots && p.signOnSlot ? `sl: ${slots.field} { id ${slots.start} ${slots.startTime} ${slots.endTime} sg: ${p.signOnSlot.field} { ${recSel(p.signOnSlot)} } }` : '';
     const svQ =
       p.survey && p.survey.owner === p.sessT ? `sv: ${p.survey.field} { ${recSel(p.survey)} }` : '';
@@ -1419,6 +1421,34 @@ export async function digiformaSessionProgress(dfId: string, from: string, to: s
       for (const r of (sl.sg as any[]) || []) if (signOnSlot.kind && r?.[signOnSlot.kind] != null) signTypes.add(String(r[signOnSlot.kind]));
       // Créneau sur la journée entière : deux demi-journées (matin, après-midi) ; sinon une seule.
       const fullDay = start < '12:00' && end > '13:30';
+      const halfOfRec = new Map<any, 'matin' | 'apres-midi'>();
+      if (fullDay) {
+        const timeOf = (r: any) => {
+          const v = r?.t_ ?? (signOnSlot.time ? r?.[signOnSlot.time] : null);
+          const d = v ? new Date(String(v)) : null;
+          return d && !isNaN(d.getTime()) && /T\d{2}:\d{2}/.test(String(v)) ? d : null;
+        };
+        const parisHm = (d: Date) => d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Europe/Paris' });
+        // Par personne (stagiaire ou formateur), dans l'ordre des signatures.
+        const byWho = new Map<string, any[]>();
+        for (const r of recs) {
+          const who = isTrainerRec(r, signOnSlot) ? '__trainer' : recTrainee(r, signOnSlot);
+          byWho.set(who, [...(byWho.get(who) || []), r]);
+        }
+        for (const list of byWho.values()) {
+          const timed = list.map((r) => ({ r, t: timeOf(r) }));
+          if (timed.every((x) => x.t)) timed.sort((a, b) => a.t!.getTime() - b.t!.getTime());
+          timed.forEach((x, i) => {
+            if (x.t) halfOfRec.set(x.r, parisHm(x.t) >= '12:45' ? 'apres-midi' : 'matin');
+            else halfOfRec.set(x.r, i > 0 && i === timed.length - 1 ? 'apres-midi' : 'matin');
+          });
+          // Deux signatures toutes deux datées du même côté (ex. validées ensemble) : une par demi-journée.
+          if (timed.length >= 2 && new Set(timed.map((x) => halfOfRec.get(x.r))).size === 1) {
+            halfOfRec.set(timed[0].r, 'matin');
+            halfOfRec.set(timed[timed.length - 1].r, 'apres-midi');
+          }
+        }
+      }
       const parts: { half: 'matin' | 'apres-midi'; start: string; end: string }[] = fullDay
         ? [{ half: 'matin', start, end: '12:30' }, { half: 'apres-midi', start: '13:00', end }]
         : [{ half: start < '12:30' ? 'matin' : 'apres-midi', start, end }];
@@ -1427,10 +1457,13 @@ export async function digiformaSessionProgress(dfId: string, from: string, to: s
           upcoming++;
           continue;
         }
-        // Signature de cette demi-journée : son type le dit ; sans précision, elle ne vaut que pour le matin d'un créneau entier.
+        // Signature de cette demi-journée : son type le dit, sinon son heure ;
+        // sans l'un ni l'autre, sur un créneau entier : 1re signature = matin, 2e = après-midi.
         const mine = recs.filter((r) => {
           const h = signOnSlot.kind ? halfOfType(r?.[signOnSlot.kind]) : null;
-          return h ? h === part.half : !fullDay || part.half === 'matin';
+          if (h) return h === part.half;
+          if (!fullDay) return true;
+          return (halfOfRec.get(r) || 'matin') === part.half;
         });
         const signed = new Set(mine.filter((r) => !isTrainerRec(r, signOnSlot)).map((r) => recTrainee(r, signOnSlot)));
         const trainerSigned = signOnSlot.instructor ? mine.some((r) => isTrainerRec(r, signOnSlot)) : null;
